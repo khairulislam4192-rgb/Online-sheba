@@ -3,6 +3,20 @@ export type TransactionType = 'sale' | 'expense';
 export type PaperSize = 'thermal' | 'a4';
 export type DateFilterType = 'today' | 'yesterday' | 'week' | 'month' | 'all' | 'custom' | 'range';
 export type AppTab = 'shop' | 'agent';
+export type WorkspaceView = 'overview' | 'cashbox' | 'sales' | 'expenses' | 'ledger' | 'agent';
+
+export type CashBoxEntryType = 'deposit' | 'withdraw' | 'opening';
+
+export interface CashBoxEntry {
+  id: string;
+  user_id?: string;
+  type: CashBoxEntryType;
+  amount: number;
+  note: string;
+  entry_date: string; // YYYY-MM-DD
+  source?: string; // e.g., 'daily_cash' | 'manual' | 'note_counter'
+  created_at: string;
+}
 
 export type AgentProvider = 'bkash' | 'nagad' | 'rocket' | 'upay';
 export type AgentTransactionType = 

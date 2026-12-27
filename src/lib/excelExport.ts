@@ -5,7 +5,7 @@
  */
 
 import ExcelJS from 'exceljs';
-import type { Transaction, AgentTransaction } from '../types';
+import type { Transaction, AgentTransaction, CashBoxEntry } from '../types';
 
 // Classic Executive "Forest Slate" palette (cohesive, high-contrast, prints crisply in B&W too)
 const PALETTE = {
@@ -1215,4 +1215,337 @@ export async function downloadAgentLedgerExcel(
   const todayStr = dateLabel ? safeFilePart(dateLabel) : new Date().toISOString().slice(0, 10);
   const cleanShop = safeFilePart(shopName);
   triggerWorkbookDownload(buffer, `${cleanShop}_Agent_Ledger_${todayStr}.xlsx`);
+}
+
+// ---------------- DAILY CASH BOX LEDGER ----------------
+
+export async function buildCashBoxWorkbook(
+  entries: CashBoxEntry[],
+  shopName: string = 'Online Sheba'
+): Promise<ExcelJS.Workbook> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = shopName;
+  wb.created = new Date();
+  wb.title = `${shopName} - Daily Cash Box Statement`;
+
+  const ws = wb.addWorksheet('Cash Box', {
+    views: [{ state: 'frozen', ySplit: 10, showGridLines: false }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 },
+    },
+  });
+
+  // Sort chronologically for running balance accuracy
+  const sorted = [...entries].sort((a, b) => {
+    const cmp = a.entry_date.localeCompare(b.entry_date);
+    if (cmp !== 0) return cmp;
+    return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+  });
+
+  const colWidths = [8, 15, 13, 14, 34, 16, 16, 18];
+  ws.columns = colWidths.map((w) => ({ width: w }));
+  const totalCols = 8;
+  const generatedAt = formatGeneratedTimestamp();
+
+  const totalDeposits = sorted
+    .filter((e) => e.type === 'deposit' || e.type === 'opening')
+    .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const totalWithdrawals = sorted
+    .filter((e) => e.type === 'withdraw')
+    .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const currentBalance = totalDeposits - totalWithdrawals;
+
+  const dataStartRow = 11;
+  const dataEndRow = dataStartRow + sorted.length - 1;
+
+  // Title Banner
+  ws.mergeCells(1, 1, 1, totalCols);
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = `${shopName.toUpperCase()}  —  DAILY CASH BOX STATEMENT`;
+  titleCell.font = { name: FONT_FAMILY, size: 15, bold: true, color: { argb: PALETTE.white } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.brandDark } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(1).height = 36;
+  applyOuterBorderToRange(ws, 1, 1, 1, totalCols);
+
+  // Meta Bar
+  ws.mergeCells(2, 1, 2, totalCols);
+  const metaCell = ws.getCell(2, 1);
+  metaCell.value = `Generated: ${generatedAt}   |   Currency: BDT (৳)   |   Total Entries: ${sorted.length}`;
+  metaCell.font = { name: FONT_FAMILY, size: 9.5, color: { argb: PALETTE.textBody } };
+  metaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.metaBg } };
+  metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(2).height = 22;
+  applyOuterBorderToRange(ws, 2, 2, 1, totalCols);
+
+  ws.getRow(3).height = 10;
+
+  // Summary Card (A4:H7)
+  ws.mergeCells('A4:H4');
+  const sumHdr = ws.getCell('A4');
+  sumHdr.value = 'CASH BOX SUMMARY (BDT)';
+  sumHdr.font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: PALETTE.white } };
+  sumHdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.brandMid } };
+  sumHdr.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  ws.getRow(4).height = 24;
+
+  const summaryItems = [
+    { row: 5, label: 'Total Deposited & Opening (মোট জমা)', formula: `SUM(F${dataStartRow}:F${dataEndRow})`, val: totalDeposits, color: PALETTE.textGreen },
+    { row: 6, label: 'Total Withdrawn (মোট উত্তোলন)', formula: `SUM(G${dataStartRow}:G${dataEndRow})`, val: totalWithdrawals, color: PALETTE.textRed },
+    { row: 7, label: 'Current Cash Box Balance (বর্তমান জমা ব্যালেন্স)', formula: 'F5-F6', val: currentBalance, color: currentBalance >= 0 ? PALETTE.textGreen : PALETTE.textRed, isNet: true },
+  ];
+
+  for (const s of summaryItems) {
+    ws.mergeCells(s.row, 1, s.row, 5);
+    ws.mergeCells(s.row, 6, s.row, 8);
+    const bg = s.isNet ? PALETTE.totalBg : s.row % 2 === 0 ? PALETTE.zebraBg : PALETTE.white;
+
+    const l = ws.getCell(s.row, 1);
+    l.value = s.label;
+    l.font = { name: FONT_FAMILY, size: 10, bold: Boolean(s.isNet), color: { argb: PALETTE.textDark } };
+    l.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    l.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+    const v = ws.getCell(s.row, 6);
+    v.value = { formula: s.formula, result: s.val };
+    v.numFmt = '#,##0.00';
+    v.font = { name: FONT_FAMILY, size: s.isNet ? 11 : 10, bold: true, color: { argb: s.color } };
+    v.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    v.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+
+    for (let c = 1; c <= totalCols; c++) {
+      ws.getCell(s.row, c).border = s.isNet
+        ? { top: thinSide, bottom: doubleBottomSide, left: thinSide, right: thinSide }
+        : ALL_THIN_BORDERS;
+    }
+    ws.getRow(s.row).height = s.isNet ? 25 : 22;
+  }
+  applyBoxBorder(ws, 4, 7, 1, totalCols, true);
+
+  ws.getRow(8).height = 12;
+
+  // Section Header
+  ws.mergeCells(9, 1, 9, totalCols);
+  const secHdr = ws.getCell(9, 1);
+  secHdr.value = 'CASH BOX TRANSACTION HISTORY';
+  secHdr.font = { name: FONT_FAMILY, size: 10.5, bold: true, color: { argb: PALETTE.brandDark } };
+  secHdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.sectionBg } };
+  secHdr.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  ws.getRow(9).height = 24;
+  for (let c = 1; c <= totalCols; c++) {
+    ws.getCell(9, c).border = {
+      top: mediumOuterSide,
+      bottom: thinSide,
+      left: c === 1 ? mediumOuterSide : undefined,
+      right: c === totalCols ? mediumOuterSide : undefined,
+    };
+  }
+
+  // Table Headers (Row 10)
+  const headers: Array<{ label: string; align: ExcelJS.Alignment['horizontal'] }> = [
+    { label: 'SL', align: 'center' },
+    { label: 'Date', align: 'center' },
+    { label: 'Time', align: 'center' },
+    { label: 'Type', align: 'center' },
+    { label: 'Note / Reason', align: 'left' },
+    { label: 'Cash In (+)', align: 'right' },
+    { label: 'Cash Out (-)', align: 'right' },
+    { label: 'Running Balance', align: 'right' },
+  ];
+
+  headers.forEach((h, i) => {
+    const cell = ws.getCell(10, i + 1);
+    cell.value = h.label;
+    cell.font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: PALETTE.white } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.brandDark } };
+    cell.alignment = {
+      vertical: 'middle',
+      horizontal: h.align,
+      indent: h.align === 'left' || h.align === 'right' ? 1 : 0,
+    };
+    cell.border = {
+      top: mediumOuterSide,
+      bottom: mediumOuterSide,
+      left: i === 0 ? mediumOuterSide : { style: 'thin', color: { argb: 'FF2E5C52' } },
+      right: i === totalCols - 1 ? mediumOuterSide : { style: 'thin', color: { argb: 'FF2E5C52' } },
+    };
+  });
+  ws.getRow(10).height = 26;
+
+  // Data Rows with cumulative running balance
+  let running = 0;
+  sorted.forEach((entry, idx) => {
+    const r = dataStartRow + idx;
+    const isOut = entry.type === 'withdraw';
+    const amt = Number(entry.amount) || 0;
+    const inVal = isOut ? 0 : amt;
+    const outVal = isOut ? amt : 0;
+    running += inVal - outVal;
+    const bg = idx % 2 === 1 ? PALETTE.zebraBg : PALETTE.white;
+
+    const typeText = entry.type === 'opening' ? 'Opening' : entry.type === 'deposit' ? 'Deposit' : 'Withdraw';
+
+    const rowValues = [
+      idx + 1,
+      entry.entry_date,
+      formatTimeDisplay(entry.created_at),
+      typeText,
+      entry.note || '-',
+      inVal,
+      outVal,
+      running,
+    ];
+
+    rowValues.forEach((val, cIdx) => {
+      const cell = ws.getCell(r, cIdx + 1);
+      if (cIdx === 7) {
+        cell.value =
+          idx === 0
+            ? { formula: `F${r}-G${r}`, result: running }
+            : { formula: `H${r - 1}+F${r}-G${r}`, result: running };
+      } else {
+        cell.value = val;
+      }
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+      cell.border = {
+        top: thinSide,
+        bottom: thinSide,
+        left: cIdx === 0 ? mediumOuterSide : thinSide,
+        right: cIdx === totalCols - 1 ? mediumOuterSide : thinSide,
+      };
+
+      const col = cIdx + 1;
+      if (col <= 3) {
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.font = { name: FONT_FAMILY, size: 9.5, color: { argb: PALETTE.textBody } };
+      } else if (col === 4) {
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.font = {
+          name: FONT_FAMILY,
+          size: 9.5,
+          bold: true,
+          color: { argb: isOut ? PALETTE.textRed : PALETTE.textGreen },
+        };
+      } else if (col === 5) {
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+        cell.font = { name: FONT_FAMILY, size: 9.5, color: { argb: PALETTE.textBody } };
+      } else if (col === 6) {
+        cell.numFmt = '#,##0.00';
+        cell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+        cell.font = {
+          name: FONT_FAMILY,
+          size: 9.5,
+          bold: inVal > 0,
+          color: { argb: inVal > 0 ? PALETTE.textGreen : PALETTE.textMuted },
+        };
+      } else if (col === 7) {
+        cell.numFmt = '#,##0.00';
+        cell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+        cell.font = {
+          name: FONT_FAMILY,
+          size: 9.5,
+          bold: outVal > 0,
+          color: { argb: outVal > 0 ? PALETTE.textRed : PALETTE.textMuted },
+        };
+      } else {
+        cell.numFmt = '#,##0.00';
+        cell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+        cell.font = {
+          name: FONT_FAMILY,
+          size: 9.5,
+          bold: true,
+          color: { argb: running >= 0 ? PALETTE.textDark : PALETTE.textRed },
+        };
+      }
+    });
+
+    colWidths[4] = Math.min(44, Math.max(colWidths[4], String(entry.note || '').length + 4));
+    ws.getRow(r).height = estimateRowHeight([{ text: entry.note, colWidth: colWidths[4] }]);
+  });
+
+  // Totals Row
+  const totalRow = dataEndRow + 1;
+  ws.mergeCells(totalRow, 1, totalRow, 5);
+  const totLbl = ws.getCell(totalRow, 1);
+  totLbl.value = 'TOTAL / CLOSING BALANCE';
+  totLbl.font = { name: FONT_FAMILY, size: 10.5, bold: true, color: { argb: PALETTE.textDark } };
+  totLbl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.totalBg } };
+  totLbl.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+
+  const totIn = ws.getCell(totalRow, 6);
+  totIn.value = { formula: `SUM(F${dataStartRow}:F${dataEndRow})`, result: totalDeposits };
+  totIn.numFmt = '#,##0.00';
+  totIn.font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: PALETTE.textGreen } };
+  totIn.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.totalBg } };
+  totIn.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+
+  const totOut = ws.getCell(totalRow, 7);
+  totOut.value = { formula: `SUM(G${dataStartRow}:G${dataEndRow})`, result: totalWithdrawals };
+  totOut.numFmt = '#,##0.00';
+  totOut.font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: PALETTE.textRed } };
+  totOut.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.totalBg } };
+  totOut.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+
+  const totBal = ws.getCell(totalRow, 8);
+  totBal.value = { formula: `F${totalRow}-G${totalRow}`, result: currentBalance };
+  totBal.numFmt = '#,##0.00';
+  totBal.font = {
+    name: FONT_FAMILY,
+    size: 10.5,
+    bold: true,
+    color: { argb: currentBalance >= 0 ? PALETTE.textGreen : PALETTE.textRed },
+  };
+  totBal.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PALETTE.totalBg } };
+  totBal.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
+
+  for (let c = 1; c <= totalCols; c++) {
+    ws.getCell(totalRow, c).border = {
+      top: mediumOuterSide,
+      bottom: doubleBottomSide,
+      left: c === 1 ? mediumOuterSide : thinSide,
+      right: c === totalCols ? mediumOuterSide : thinSide,
+    };
+  }
+  ws.getRow(totalRow).height = 26;
+
+  // Footer
+  ws.getRow(totalRow + 1).height = 8;
+  const footerRow = totalRow + 2;
+  ws.mergeCells(footerRow, 1, footerRow, totalCols);
+  const fCell = ws.getCell(footerRow, 1);
+  fCell.value = `Prepared by: ${shopName}   •   Generated on: ${generatedAt}   •   All monetary values are in Bangladeshi Taka (BDT ৳)`;
+  fCell.font = { name: FONT_FAMILY, size: 8.5, italic: true, color: { argb: PALETTE.textMuted } };
+  fCell.alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getRow(footerRow).height = 18;
+
+  colWidths.forEach((w, i) => {
+    ws.getColumn(i + 1).width = w;
+  });
+
+  ws.autoFilter = {
+    from: { row: 10, column: 1 },
+    to: { row: dataEndRow, column: totalCols },
+  };
+  ws.pageSetup.printTitlesRow = '10:10';
+  ws.pageSetup.printArea = `A1:H${footerRow}`;
+
+  return wb;
+}
+
+export async function downloadCashBoxExcel(
+  entries: CashBoxEntry[],
+  shopName: string = 'Online Sheba'
+): Promise<void> {
+  if (entries.length === 0) return;
+  const wb = await buildCashBoxWorkbook(entries, shopName);
+  const buffer = await wb.xlsx.writeBuffer();
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const cleanShop = safeFilePart(shopName);
+  triggerWorkbookDownload(buffer, `${cleanShop}_Cash_Box_${todayStr}.xlsx`);
 }

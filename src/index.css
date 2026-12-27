@@ -62,14 +62,17 @@
 /* Force browser print engine to retain exact colors, backgrounds, borders and styling */
 @media print {
   @page {
-    margin: 4mm;
+    margin: 6mm;
     size: auto;
   }
 
   html,
-  body {
+  html.dark,
+  body,
+  body.printing-active {
     background: #ffffff !important;
     color: #111827 !important;
+    color-scheme: light !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
@@ -88,12 +91,30 @@
     display: block !important;
     position: static !important;
     width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
     background: #ffffff !important;
+    color: #111827 !important;
     visibility: visible !important;
   }
 
   body.printing-active > #print-mount-container * {
     visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  body.printing-active > #print-mount-container #printable-receipt {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    margin: 0 auto !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .no-print {

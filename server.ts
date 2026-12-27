@@ -89,11 +89,23 @@ export interface AgentTransactionModel {
   created_at: string;
 }
 
+export interface CashBoxEntryModel {
+  id: string;
+  user_id?: string;
+  type: 'deposit' | 'withdraw' | 'opening';
+  amount: number;
+  note: string;
+  entry_date: string;
+  source?: string;
+  created_at: string;
+}
+
 export interface LocalDB {
   categories: CategoryModel[];
   transactions: TransactionModel[];
   agent_wallets: AgentWalletModel[];
   agent_transactions: AgentTransactionModel[];
+  cash_box_entries?: CashBoxEntryModel[];
   sync_meta?: {
     last_sync: string;
     status: string;
@@ -156,6 +168,7 @@ function readDB(): LocalDB {
     if (!parsed.agent_transactions) parsed.agent_transactions = [];
     if (!parsed.categories || parsed.categories.length === 0) parsed.categories = defaultCategories;
     if (!parsed.transactions) parsed.transactions = [];
+    if (!parsed.cash_box_entries) parsed.cash_box_entries = [];
     parsed.categories = deduplicateCategories(parsed.categories);
     parsed.agent_wallets = deduplicateWallets(parsed.agent_wallets);
     return parsed;
@@ -166,6 +179,7 @@ function readDB(): LocalDB {
       transactions: [],
       agent_wallets: defaultWallets,
       agent_transactions: [],
+      cash_box_entries: [],
     };
   }
 }
@@ -184,11 +198,13 @@ function performBackendAutoBackup(db: LocalDB, trigger = 'auto') {
         transactions: db.transactions.length,
         agent_wallets: db.agent_wallets.length,
         agent_transactions: db.agent_transactions.length,
+        cash_box_entries: (db.cash_box_entries || []).length,
       },
       categories: db.categories,
       transactions: db.transactions,
       agent_wallets: db.agent_wallets,
       agent_transactions: db.agent_transactions,
+      cash_box_entries: db.cash_box_entries || [],
       sync_meta: db.sync_meta,
     };
 
@@ -1227,6 +1243,60 @@ app.delete('/api/agent/transactions/:id', async (req: Request, res: Response) =>
   res.json({ success: true, updated_wallets: db.agent_wallets });
 });
 
+// 6b. Daily Cash Box Endpoints
+app.get('/api/cashbox', (req: Request, res: Response) => {
+  const userId = typeof req.query.user_id === 'string' ? req.query.user_id : undefined;
+  const db = readDB();
+  const entries = (db.cash_box_entries || []).filter((e) => !userId || !e.user_id || e.user_id === userId);
+  entries.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  res.json(entries);
+});
+
+app.post('/api/cashbox', (req: Request, res: Response) => {
+  const { user_id, type, amount, note, entry_date, source } = req.body || {};
+  const numericAmount = Number(amount);
+  const validTypes = ['deposit', 'withdraw', 'opening'];
+  if (!validTypes.includes(type)) {
+    return res.status(400).json({ error: 'Invalid cash box entry type.' });
+  }
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return res.status(400).json({ error: 'Amount must be greater than zero.' });
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const safeDate =
+    typeof entry_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry_date) ? entry_date : todayStr;
+
+  const entry: CashBoxEntryModel = {
+    id: crypto.randomUUID(),
+    user_id: typeof user_id === 'string' && user_id ? user_id : undefined,
+    type,
+    amount: Math.round(numericAmount * 100) / 100,
+    note: typeof note === 'string' && note.trim() ? note.trim() : type === 'withdraw' ? 'Cash Withdrawal' : 'Cash Deposit',
+    entry_date: safeDate,
+    source: typeof source === 'string' ? source : 'manual',
+    created_at: new Date().toISOString(),
+  };
+
+  const db = readDB();
+  db.cash_box_entries = [entry, ...(db.cash_box_entries || [])];
+  writeDB(db);
+  res.status(201).json(entry);
+});
+
+app.delete('/api/cashbox/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const db = readDB();
+  const existing = db.cash_box_entries || [];
+  const next = existing.filter((e) => e.id !== id);
+  if (next.length === existing.length) {
+    return res.status(404).json({ error: 'Cash box entry not found.' });
+  }
+  db.cash_box_entries = next;
+  writeDB(db);
+  res.json({ success: true, id });
+});
+
 // 7. Full Backup Export and Restore
 app.get('/api/backup/export', (req: Request, res: Response) => {
   const db = readDB();
@@ -1238,6 +1308,7 @@ app.get('/api/backup/export', (req: Request, res: Response) => {
     transactions: db.transactions,
     agent_wallets: db.agent_wallets,
     agent_transactions: db.agent_transactions,
+    cash_box_entries: db.cash_box_entries || [],
     sync_meta: db.sync_meta,
   };
   res.setHeader('Content-Type', 'application/json');
@@ -1248,7 +1319,7 @@ app.get('/api/backup/export', (req: Request, res: Response) => {
 app.post('/api/backup/restore', async (req: Request, res: Response) => {
   try {
     const data = req.body;
-    if (!data.transactions && !data.categories && !data.agent_transactions) {
+    if (!data.transactions && !data.categories && !data.agent_transactions && !data.cash_box_entries) {
       return res.status(400).json({ error: 'Invalid backup format' });
     }
 
@@ -1257,13 +1328,14 @@ app.post('/api/backup/restore', async (req: Request, res: Response) => {
     if (Array.isArray(data.transactions)) db.transactions = data.transactions;
     if (Array.isArray(data.agent_wallets)) db.agent_wallets = data.agent_wallets;
     if (Array.isArray(data.agent_transactions)) db.agent_transactions = data.agent_transactions;
+    if (Array.isArray(data.cash_box_entries)) db.cash_box_entries = data.cash_box_entries;
     writeDB(db);
 
     syncBackendDataWithSupabase().catch(() => {});
 
     res.json({
       success: true,
-      message: `Restored ${db.transactions.length} sales/expenses, ${db.agent_transactions.length} agent transactions, and ${db.categories.length} categories.`,
+      message: `Restored ${db.transactions.length} sales/expenses, ${db.agent_transactions.length} agent transactions, ${(db.cash_box_entries || []).length} cash box entries, and ${db.categories.length} categories.`,
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to restore' });

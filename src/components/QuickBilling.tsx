@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import { Plus, Banknote, Check } from 'lucide-react';
 import { Category, PaymentMethod, Transaction } from '../types';
+import { CategoryPicker } from './CategoryPicker';
 
 interface QuickBillingProps {
   categories: Category[];
   onAddSale: (sale: Omit<Transaction, 'id' | 'created_at'>) => Promise<void>;
   isLoading: boolean;
+  onManageCategories?: () => void;
 }
 
 export const QuickBilling: React.FC<QuickBillingProps> = ({
   categories,
   onAddSale,
   isLoading,
+  onManageCategories,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
@@ -88,31 +91,15 @@ export const QuickBilling: React.FC<QuickBillingProps> = ({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Service Categories */}
-        <div>
-          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-2">
-            Service Category
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((cat) => {
-              const isSelected = selectedCategory === cat.name;
-              return (
-                <button
-                  type="button"
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.name)}
-                  className={`text-xs px-3 py-1.5 rounded-lg font-medium border transition-colors text-left ${
-                    isSelected
-                      ? 'bg-[#0F3D34] text-[#F4F5F2] border-[#0F3D34] dark:bg-[#14B8A6] dark:text-[#081210] dark:border-[#14B8A6] font-semibold'
-                      : 'bg-[#F4F5F2] text-[#2D3E37] border-[#E2E5DE] hover:border-[#0F3D34]/40 dark:bg-[#0E1614] dark:text-[#C8D6CE] dark:border-[#1F2D28] dark:hover:border-[#2DD4BF]/40'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* Service Category Selector */}
+        <CategoryPicker
+          label="Service Category"
+          options={categories.map((c) => ({ id: c.id, name: c.name }))}
+          value={selectedCategory}
+          onChange={setSelectedCategory}
+          placeholder="Select a service..."
+          onManage={onManageCategories}
+        />
 
         {/* Amount Input & Presets */}
         <div>

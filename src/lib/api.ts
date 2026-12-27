@@ -4,8 +4,8 @@
  * with automatic background Supabase cloud sync & offline-first localStorage cache
  */
 
-import { downloadAccountsLedgerExcel, downloadAgentLedgerExcel } from './excelExport';
-import { Category, Transaction, UserProfile, AgentWallet, AgentTransaction } from '../types';
+import { downloadAccountsLedgerExcel, downloadAgentLedgerExcel, downloadCashBoxExcel } from './excelExport';
+import { Category, Transaction, UserProfile, AgentWallet, AgentTransaction, CashBoxEntry } from '../types';
 
 export const LOCAL_STORAGE_KEYS = {
   ACTIVE_SESSION: 'online_sheba_active_session',
@@ -16,6 +16,7 @@ export const LOCAL_STORAGE_KEYS = {
   LOCAL_TRANSACTIONS: 'online_sheba_local_transactions',
   LOCAL_WALLETS: 'online_sheba_local_wallets',
   LOCAL_AGENT_TXS: 'online_sheba_local_agent_transactions',
+  LOCAL_CASH_BOX: 'online_sheba_local_cash_box',
 };
 
 const LOCAL_STORAGE_PREFIX = 'online_sheba_user_';
@@ -897,6 +898,76 @@ export function exportAgentTransactionsToExcel(
 ) {
   if (transactions.length === 0) return;
   void downloadAgentLedgerExcel(transactions, shopName, dateLabel);
+}
+
+// ---------------- DAILY CASH BOX API ----------------
+
+export function exportCashBoxToExcel(
+  entries: CashBoxEntry[],
+  shopName: string = 'Online Sheba'
+) {
+  if (entries.length === 0) return;
+  void downloadCashBoxExcel(entries, shopName);
+}
+
+export async function fetchCashBoxEntries(userId: string): Promise<CashBoxEntry[]> {
+  try {
+    const res = await fetch(`/api/cashbox?user_id=${encodeURIComponent(userId)}`);
+    if (res.ok) {
+      const data = (await res.json()) as CashBoxEntry[];
+      try {
+        localStorage.setItem(`${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`, JSON.stringify(data));
+      } catch {}
+      return data;
+    }
+  } catch {
+    // Fallback to localStorage cache if server unreachable
+  }
+
+  try {
+    const raw = localStorage.getItem(`${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`);
+    if (raw) return JSON.parse(raw) as CashBoxEntry[];
+  } catch {}
+  return [];
+}
+
+export async function addCashBoxEntry(
+  userId: string,
+  payload: Omit<CashBoxEntry, 'id' | 'created_at' | 'user_id'>
+): Promise<CashBoxEntry> {
+  const res = await fetch('/api/cashbox', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, user_id: userId }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Failed to save cash box entry' }));
+    throw new Error(err.error || 'Failed to save cash box entry');
+  }
+
+  const created = (await res.json()) as CashBoxEntry;
+  try {
+    const key = `${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`;
+    const existing = JSON.parse(localStorage.getItem(key) || '[]') as CashBoxEntry[];
+    localStorage.setItem(key, JSON.stringify([created, ...existing]));
+  } catch {}
+  return created;
+}
+
+export async function deleteCashBoxEntry(userId: string, id: string): Promise<void> {
+  const res = await fetch(`/api/cashbox/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Failed to delete cash box entry' }));
+    throw new Error(err.error || 'Failed to delete cash box entry');
+  }
+  try {
+    const key = `${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`;
+    const existing = JSON.parse(localStorage.getItem(key) || '[]') as CashBoxEntry[];
+    localStorage.setItem(key, JSON.stringify(existing.filter((e) => e.id !== id)));
+  } catch {}
 }
 
 // Backward-compatibility exports for modal & settings

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDownRight, Banknote, Check } from 'lucide-react';
 import { PaymentMethod, Transaction } from '../types';
+import { CategoryPicker } from './CategoryPicker';
 
 interface ExpenseTrackerProps {
   onAddExpense: (expense: Omit<Transaction, 'id' | 'created_at'>) => Promise<void>;
@@ -79,22 +80,13 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-1.5">
-            Expense Category
-          </label>
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-2.5 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-semibold text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
-          >
-            {commonExpenseCategories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
+        <CategoryPicker
+          label="Expense Category"
+          options={commonExpenseCategories.map((c) => ({ id: c, name: c }))}
+          value={category}
+          onChange={setCategory}
+          placeholder="Select expense category..."
+        />
 
         <div>
           <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-1.5">
