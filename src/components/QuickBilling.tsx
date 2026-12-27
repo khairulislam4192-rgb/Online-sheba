@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Banknote, Check, Sparkles } from 'lucide-react';
+import { Plus, Banknote, Check } from 'lucide-react';
 import { Category, PaymentMethod, Transaction } from '../types';
 
 interface QuickBillingProps {
@@ -63,41 +63,37 @@ export const QuickBilling: React.FC<QuickBillingProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs hover:border-zinc-300 transition-colors">
-      {/* Top Header */}
-      <div className="flex items-center justify-between pb-3.5 border-b border-zinc-100 mb-4">
+    <section className="bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] p-5 sm:p-6">
+      <div className="flex items-start justify-between pb-4 border-b border-[#ECEFE9] dark:border-[#1B2823] mb-5">
         <div>
-          <h3 className="text-sm font-bold text-zinc-900 tracking-tight flex items-center gap-2">
-            <span>Quick Billing Counter</span>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              One-Click Sale
-            </span>
+          <h3 className="text-sm font-bold text-[#14201C] dark:text-[#EDF4F0]">
+            Quick Billing Counter
           </h3>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Select a service category and record cash or mobile sales instantly
+          <p className="text-xs text-[#5A6A63] dark:text-[#8CA097] mt-0.5">
+            Select a service and record cash or mobile sales
           </p>
         </div>
 
         {showSuccessBadge && (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 px-3 py-1 rounded-full animate-fade-in shadow-2xs">
-            <Check className="w-3.5 h-3.5" /> Sale Added!
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7A5F] dark:text-[#34D399]">
+            <Check className="w-3.5 h-3.5" /> Saved
           </span>
         )}
       </div>
 
       {errorMessage && (
-        <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+        <div className="mb-4 p-3 rounded-lg bg-[#FEF2F2] dark:bg-[#3A1616] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] text-xs font-medium">
           {errorMessage}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Dynamic Category Chips */}
+        {/* Service Categories */}
         <div>
-          <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2">
-            Service Category (Dynamic from DB):
+          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-2">
+            Service Category
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat.name;
               return (
@@ -105,30 +101,30 @@ export const QuickBilling: React.FC<QuickBillingProps> = ({
                   type="button"
                   key={cat.id}
                   onClick={() => setSelectedCategory(cat.name)}
-                  className={`text-xs px-3.5 py-2 rounded-xl font-semibold border transition-all text-left flex items-center gap-1.5 ${
+                  className={`text-xs px-3 py-1.5 rounded-lg font-medium border transition-colors text-left ${
                     isSelected
-                      ? 'bg-zinc-900 text-white border-zinc-900 shadow-sm ring-2 ring-zinc-900/10 scale-[1.02]'
-                      : 'bg-zinc-50/80 hover:bg-zinc-100 text-zinc-700 border-zinc-200 hover:border-zinc-300'
+                      ? 'bg-[#0F3D34] text-[#F4F5F2] border-[#0F3D34] dark:bg-[#14B8A6] dark:text-[#081210] dark:border-[#14B8A6] font-semibold'
+                      : 'bg-[#F4F5F2] text-[#2D3E37] border-[#E2E5DE] hover:border-[#0F3D34]/40 dark:bg-[#0E1614] dark:text-[#C8D6CE] dark:border-[#1F2D28] dark:hover:border-[#2DD4BF]/40'
                   }`}
                 >
-                  <span>{cat.name}</span>
+                  {cat.name}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Amount Input and Quick Preset Pills */}
+        {/* Amount Input & Presets */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-bold text-zinc-700 uppercase tracking-wider">
-              Amount (৳):
+            <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3]">
+              Amount (৳)
             </label>
             {amount && (
               <button
                 type="button"
                 onClick={() => setAmount('')}
-                className="text-[11px] text-zinc-400 hover:text-zinc-700 font-semibold"
+                className="text-xs text-[#5A6A63] hover:text-[#14201C] dark:text-[#8CA097] dark:hover:text-[#EDF4F0] font-medium"
               >
                 Clear
               </button>
@@ -136,9 +132,9 @@ export const QuickBilling: React.FC<QuickBillingProps> = ({
           </div>
 
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400 font-mono font-bold text-xl">
+            <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#6A7B73] dark:text-[#7A9086] font-mono font-semibold text-lg">
               ৳
-            </div>
+            </span>
             <input
               type="number"
               step="any"
@@ -147,19 +143,17 @@ export const QuickBilling: React.FC<QuickBillingProps> = ({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
-              className="w-full pl-9 pr-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-xl font-mono font-bold text-zinc-900 placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-900 transition-colors"
+              className="w-full pl-9 pr-4 py-2.5 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xl font-mono tabular-nums font-bold text-[#14201C] dark:text-[#EDF4F0] placeholder:text-[#9BA8A1] dark:placeholder:text-[#42554D] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF] transition-colors"
             />
           </div>
 
-          {/* Quick Preset Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-            <span className="text-[11px] text-zinc-400 font-medium mr-1">Quick Add:</span>
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
             {presetAmounts.map((val) => (
               <button
                 type="button"
                 key={val}
                 onClick={() => handleAddPreset(val)}
-                className="text-xs font-mono font-semibold px-2.5 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-lg border border-zinc-200 transition-colors shadow-2xs"
+                className="text-xs font-mono tabular-nums font-medium px-2.5 py-1 bg-[#F4F5F2] hover:bg-[#E7EBE3] text-[#24342E] dark:bg-[#0E1614] dark:hover:bg-[#1A2722] dark:text-[#C8D6CE] rounded-md border border-[#E2E5DE] dark:border-[#1F2D28] transition-colors"
               >
                 +৳{val}
               </button>
@@ -167,88 +161,80 @@ export const QuickBilling: React.FC<QuickBillingProps> = ({
           </div>
         </div>
 
-        {/* Payment Method Selector - Separated Cash, bKash, and Nagad */}
+        {/* Payment Method */}
         <div>
-          <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2">
-            Payment Method:
+          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-2">
+            Payment Method
           </label>
           <div className="grid grid-cols-3 gap-2">
-            {/* Cash */}
             <button
               type="button"
               onClick={() => setPaymentMethod('cash')}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                 paymentMethod === 'cash'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm ring-2 ring-emerald-500/20'
-                  : 'bg-white text-emerald-800 border-zinc-200 hover:bg-emerald-50/50'
+                  ? 'bg-[#0E7A5F] text-white border-[#0E7A5F]'
+                  : 'bg-[#F4F5F2] text-[#0E7A5F] border-[#E2E5DE] hover:border-[#0E7A5F]/50 dark:bg-[#0E1614] dark:text-[#34D399] dark:border-[#1F2D28]'
               }`}
             >
               <Banknote className="w-4 h-4" />
               <span>Cash</span>
             </button>
 
-            {/* bKash */}
             <button
               type="button"
               onClick={() => setPaymentMethod('bkash')}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                 paymentMethod === 'bkash'
-                  ? 'bg-[#e2136e] text-white border-[#e2136e] shadow-sm ring-2 ring-pink-500/20'
-                  : 'bg-white text-[#e2136e] border-zinc-200 hover:bg-pink-50/50'
+                  ? 'bg-[#D12053] text-white border-[#D12053]'
+                  : 'bg-[#F4F5F2] text-[#D12053] border-[#E2E5DE] hover:border-[#D12053]/50 dark:bg-[#0E1614] dark:text-[#F472B6] dark:border-[#1F2D28]'
               }`}
             >
-              <span className="font-extrabold text-[13px]">৳</span>
+              <span className="font-mono font-bold">৳</span>
               <span>bKash</span>
             </button>
 
-            {/* Nagad */}
             <button
               type="button"
               onClick={() => setPaymentMethod('nagad')}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                 paymentMethod === 'nagad'
-                  ? 'bg-[#ea580c] text-white border-[#ea580c] shadow-sm ring-2 ring-orange-500/20'
-                  : 'bg-white text-[#ea580c] border-zinc-200 hover:bg-orange-50/50'
+                  ? 'bg-[#E05212] text-white border-[#E05212]'
+                  : 'bg-[#F4F5F2] text-[#E05212] border-[#E2E5DE] hover:border-[#E05212]/50 dark:bg-[#0E1614] dark:text-[#FB923C] dark:border-[#1F2D28]'
               }`}
             >
-              <span className="font-extrabold text-[13px]">৳</span>
+              <span className="font-mono font-bold">৳</span>
               <span>Nagad</span>
             </button>
           </div>
         </div>
 
-        {/* Optional Note & Customer Inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-          <div>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Note (e.g. 15 Copies, Urgent)"
-              className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
-            />
-          </div>
-          <div>
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Customer Name (Optional)"
-              className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
-            />
-          </div>
+        {/* Optional Details */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Note (optional)"
+            className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs text-[#14201C] dark:text-[#EDF4F0] placeholder:text-[#7A8A82] dark:placeholder:text-[#556B61] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
+          />
+          <input
+            type="text"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            placeholder="Customer name (optional)"
+            className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs text-[#14201C] dark:text-[#EDF4F0] placeholder:text-[#7A8A82] dark:placeholder:text-[#556B61] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
+          />
         </div>
 
-        {/* Submit Button */}
         <button
           type="submit"
           disabled={isLoading || !amount || Number(amount) <= 0}
-          className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white text-sm font-bold transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0F3D34] hover:bg-[#155E4E] text-[#F4F5F2] dark:bg-[#14B8A6] dark:hover:bg-[#2DD4BF] dark:text-[#081210] text-sm font-bold transition-colors disabled:opacity-45"
         >
           <Plus className="w-4 h-4" />
           <span>Record Sale {amount ? `(৳${amount})` : ''}</span>
         </button>
       </form>
-    </div>
+    </section>
   );
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { FolderTree, Receipt, RefreshCw, LogOut, Database, Smartphone, Store } from 'lucide-react';
+import { FolderTree, Receipt, RefreshCw, LogOut, Sun, Moon } from 'lucide-react';
 import { UserProfile, AppTab } from '../types';
 
 interface HeaderProps {
@@ -8,6 +8,8 @@ interface HeaderProps {
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
   agentCount?: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onRefresh: () => void;
   onOpenCategories: () => void;
   onOpenReceiptModal: () => void;
@@ -20,133 +22,130 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onTabChange,
   agentCount = 0,
+  theme,
+  onToggleTheme,
   onRefresh,
   onOpenCategories,
   onOpenReceiptModal,
   onSignOut,
 }) => {
-  const todayFormatted = new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date());
-
   const shopTitle = currentUser?.shop_name || 'Online Sheba';
 
   return (
-    <header className="border-b border-zinc-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-30 shadow-xs">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Brand Identity */}
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 text-white flex items-center justify-center font-black tracking-tight text-base shadow-sm ring-2 ring-indigo-500/20">
+    <header className="sticky top-0 z-30 border-b border-[#E2E5DE] bg-white/90 backdrop-blur-md dark:border-[#1F2D28] dark:bg-[#0E1614]/90 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-4 sm:gap-8 h-16">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => onTabChange('shop')}
+            className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F3D34] rounded-lg"
+          >
+            <span className="h-8 w-8 rounded-lg bg-[#0F3D34] text-[#F4F5F2] dark:bg-[#14B8A6] dark:text-[#081210] flex items-center justify-center font-bold text-xs tracking-tight shrink-0">
               {shopTitle.slice(0, 2).toUpperCase()}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-black text-zinc-900 tracking-tight leading-none">
-                  {shopTitle}
-                </h1>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  Accounts Center
-                </span>
-              </div>
-              <p className="text-xs text-zinc-500 mt-0.5 font-medium flex items-center gap-1.5">
-                <span className="hidden sm:inline">Accounts & Sales Manager</span>
-                <span className="hidden sm:inline text-zinc-300">•</span>
-                <span className="text-zinc-500 font-mono text-[11px]">{todayFormatted}</span>
-              </p>
-            </div>
-          </div>
+            </span>
+            <span className="text-[17px] font-bold tracking-tight text-[#14201C] dark:text-[#EDF4F0]">
+              {shopTitle}
+            </span>
+          </button>
 
-          {/* Center: Quick Section Switcher in Header (Desktop) */}
-          <div className="hidden md:flex items-center gap-1.5 bg-zinc-100 p-1 rounded-2xl border border-zinc-200">
+          {/* Zone 2: Clean Single-Line Navigation Links */}
+          <nav
+            aria-label="Primary navigation"
+            className="flex items-center gap-1 sm:gap-6 h-full overflow-x-auto no-scrollbar"
+          >
             <button
+              type="button"
               onClick={() => onTabChange('shop')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`relative h-full inline-flex items-center px-2 sm:px-1 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'shop'
-                  ? 'bg-white text-zinc-900 shadow-xs border border-zinc-200/80'
-                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
+                  ? 'text-[#0F3D34] dark:text-[#2DD4BF]'
+                  : 'text-[#5A6A63] hover:text-[#14201C] dark:text-[#8CA097] dark:hover:text-[#EDF4F0]'
               }`}
             >
-              <Store className="w-3.5 h-3.5 text-indigo-600" />
-              <span>দোকান ও সাধারণ হিসাব</span>
-            </button>
-
-            <button
-              onClick={() => onTabChange('agent')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === 'agent'
-                  ? 'bg-zinc-900 text-white shadow-xs'
-                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
-              }`}
-            >
-              <Smartphone className="w-3.5 h-3.5 text-pink-400" />
-              <span>বিকাশ ও নগদ এজেন্ট</span>
-              {agentCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-pink-500 text-white font-mono font-bold">
-                  {agentCount}
-                </span>
+              <span>Shop Accounts</span>
+              {activeTab === 'shop' && (
+                <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#0F3D34] dark:bg-[#2DD4BF] rounded-full" />
               )}
             </button>
-          </div>
 
-          {/* Action Buttons */}
-          <div className="flex items-center gap-2">
-            {/* Refresh Data */}
             <button
+              type="button"
+              onClick={() => onTabChange('agent')}
+              className={`relative h-full inline-flex items-center gap-1.5 px-2 sm:px-1 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                activeTab === 'agent'
+                  ? 'text-[#0F3D34] dark:text-[#2DD4BF]'
+                  : 'text-[#5A6A63] hover:text-[#14201C] dark:text-[#8CA097] dark:hover:text-[#EDF4F0]'
+              }`}
+            >
+              <span>Agent Ledger</span>
+              {agentCount > 0 && (
+                <span className="text-[11px] font-mono tabular-nums text-[#D12053] dark:text-[#F472B6]">
+                  ({agentCount})
+                </span>
+              )}
+              {activeTab === 'agent' && (
+                <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#0F3D34] dark:bg-[#2DD4BF] rounded-full" />
+              )}
+            </button>
+          </nav>
+
+          {/* Zone 3: Focused Actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E2E5DE] bg-white text-[#4A5952] hover:text-[#0F3D34] hover:border-[#C7CEC2] dark:border-[#1F2D28] dark:bg-[#111A17] dark:text-[#9BB0A6] dark:hover:text-[#2DD4BF] transition-colors"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
               onClick={onRefresh}
               disabled={isLoading}
               title="Refresh Data"
-              className="p-2 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded-xl border border-zinc-200 transition-colors"
+              aria-label="Refresh Data"
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E2E5DE] bg-white text-[#4A5952] hover:text-[#0F3D34] hover:border-[#C7CEC2] dark:border-[#1F2D28] dark:bg-[#111A17] dark:text-[#9BB0A6] dark:hover:text-[#2DD4BF] transition-colors disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
 
-            {/* Backend Auto Cloud Sync Status Badge (Automated in backend, no frontend options modal) */}
-            <div
-              className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50/90 border border-emerald-200/70 px-2.5 py-1.5 rounded-xl shadow-2xs select-none"
-              title="ব্যাকএন্ড অটো-ব্যাকআপ ও ক্লাউড সিঙ্ক সক্রিয় রয়েছে"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="hidden sm:inline">অটো ব্যাকআপ সক্রিয়</span>
-            </div>
-
-            {/* Categories Management */}
             <button
+              type="button"
               onClick={onOpenCategories}
-              className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 bg-white hover:bg-zinc-50 border border-zinc-200 px-3 py-2 rounded-xl transition-colors shadow-2xs"
+              title="Manage Categories"
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#E2E5DE] bg-white text-[#24342E] hover:border-[#0F3D34]/40 hover:bg-[#F7F9F6] dark:border-[#1F2D28] dark:bg-[#111A17] dark:text-[#D9E4DE] dark:hover:border-[#2DD4BF]/40 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
             >
-              <FolderTree className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="hidden sm:inline">Categories</span>
+              <FolderTree className="w-3.5 h-3.5 text-[#155E4E] dark:text-[#2DD4BF]" />
+              <span className="hidden md:inline">Categories</span>
             </button>
 
-            {/* Digital Cash Memo */}
             <button
+              type="button"
               onClick={onOpenReceiptModal}
-              className="flex items-center gap-1.5 text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 px-3.5 py-2 rounded-xl transition-all shadow-xs"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-[#0F3D34] hover:bg-[#155E4E] text-[#F4F5F2] dark:bg-[#14B8A6] dark:hover:bg-[#2DD4BF] dark:text-[#081210] text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
             >
-              <Receipt className="w-3.5 h-3.5 text-violet-300" />
-              <span>Cash Memo</span>
+              <Receipt className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Cash Memo</span>
             </button>
 
-            {/* User Account / Logout */}
             {currentUser && (
-              <div className="flex items-center pl-1 sm:pl-2 border-l border-zinc-200">
-                <button
-                  onClick={() => {
-                    if (window.confirm(`Log out from ${currentUser.email}?`)) {
-                      onSignOut();
-                    }
-                  }}
-                  title={`Logged in as ${currentUser.email}. Click to Log Out.`}
-                  className="p-2 rounded-xl border border-zinc-200 text-zinc-600 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors flex items-center gap-1.5 text-xs font-bold"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline text-[11px]">Logout</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(`Log out from ${currentUser.email}?`)) {
+                    onSignOut();
+                  }
+                }}
+                title={`Log out (${currentUser.email})`}
+                aria-label="Log out"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E2E5DE] bg-white text-[#5A6A63] hover:text-[#C0392B] hover:border-[#C0392B]/40 hover:bg-[#FEF2F2] dark:border-[#1F2D28] dark:bg-[#111A17] dark:text-[#8CA097] dark:hover:text-[#F87171] dark:hover:border-[#F87171]/40 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             )}
           </div>
         </div>

@@ -35,6 +35,7 @@ import {
   exportAgentTransactionsToExcel,
 } from '../lib/api';
 import { AgentReceiptModal } from './AgentReceiptModal';
+import { DateFilterDropdown } from './DateFilterDropdown';
 
 interface AgentSectionProps {
   userId: string;
@@ -346,275 +347,250 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 1. AGENT FLOAT BALANCES CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* bKash Agent Card */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-[#e2136e] via-[#c20e5c] to-[#990b47] rounded-2xl p-5 text-white shadow-md border border-pink-400/30">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center font-black text-sm">
-                bK
-              </span>
-              <div>
-                <h3 className="font-black text-sm tracking-tight">বিকাশ এজেন্ট (bKash Agent)</h3>
-                <p className="text-[11px] text-pink-100 font-mono">{bkashWallet.account_number}</p>
-              </div>
-            </div>
-            <button
-              onClick={() => {
-                setEditingWallet(bkashWallet);
-                setIsWalletModalOpen(true);
-              }}
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors text-xs flex items-center gap-1 font-semibold"
-              title="ব্যালেন্স সমন্বয় / এডিট"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              <span>এডিট</span>
-            </button>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-white/20">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-pink-200">
-              Agent B-SIM Digital Balance (ই-মানি)
-            </span>
-            <div className="text-2xl font-black tracking-tight text-white font-mono mt-0.5">
-              ৳ {Number(bkashWallet.current_balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-            </div>
-            <div className="mt-2 flex items-center justify-between text-[11px] text-pink-100 font-medium">
-              <span>ক্যাশ ড্রয়ার শেয়ার: ৳ {Number(bkashWallet.cash_in_hand || 0).toLocaleString('en-IN')}</span>
-              <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                আজ {stats.bkashCount} লেনদেন
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Nagad Agent Card */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-[#ea580c] via-[#c2410c] to-[#9a3412] rounded-2xl p-5 text-white shadow-md border border-orange-400/30">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center font-black text-sm">
-                NG
-              </span>
-              <div>
-                <h3 className="font-black text-sm tracking-tight">নগদ এজেন্ট (Nagad Agent)</h3>
-                <p className="text-[11px] text-orange-100 font-mono">{nagadWallet.account_number}</p>
-              </div>
-            </div>
-            <button
-              onClick={() => {
-                setEditingWallet(nagadWallet);
-                setIsWalletModalOpen(true);
-              }}
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors text-xs flex items-center gap-1 font-semibold"
-              title="ব্যালেন্স সমন্বয় / এডিট"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              <span>এডিট</span>
-            </button>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-white/20">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-orange-200">
-              Agent B-SIM Digital Balance (ই-মানি)
-            </span>
-            <div className="text-2xl font-black tracking-tight text-white font-mono mt-0.5">
-              ৳ {Number(nagadWallet.current_balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-            </div>
-            <div className="mt-2 flex items-center justify-between text-[11px] text-orange-100 font-medium">
-              <span>ক্যাশ ড্রয়ার শেয়ার: ৳ {Number(nagadWallet.cash_in_hand || 0).toLocaleString('en-IN')}</span>
-              <span className="bg-white/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                আজ {stats.nagadCount} লেনদেন
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Total Estimated Commission & Summary */}
-        <div className="bg-white rounded-2xl p-5 border border-zinc-200/90 shadow-xs flex flex-col justify-between">
+      {/* 1. Unified Agent Wallet Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] divide-y md:divide-y-0 md:divide-x divide-[#E2E5DE] dark:divide-[#1F2D28] overflow-hidden">
+        {/* bKash Agent */}
+        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <Coins className="w-4 h-4 text-amber-500" />
-                <span>অর্জিত কমিশন ও লাভ</span>
-              </span>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                মোট আয়
-              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-lg bg-[#D12053] text-white flex items-center justify-center font-bold text-xs">
+                  bK
+                </span>
+                <div>
+                  <h3 className="font-bold text-sm text-[#14201C] dark:text-[#EDF4F0]">
+                    bKash Agent
+                  </h3>
+                  <p className="text-[11px] text-[#6A7B73] dark:text-[#7A9086] font-mono tabular-nums">
+                    {bkashWallet.account_number}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingWallet(bkashWallet);
+                  setIsWalletModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E5DE] dark:border-[#1F2D28] text-xs font-medium text-[#3C4D46] dark:text-[#A9BCB3] hover:border-[#0F3D34]/40 dark:hover:border-[#2DD4BF]/40 transition-colors"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>এডিট</span>
+              </button>
             </div>
-            <div className="text-2xl font-black text-emerald-600 mt-2 font-mono">
-              ৳ {stats.totalCommission.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            <div className="mt-4">
+              <span className="text-xs text-[#6A7B73] dark:text-[#7A9086]">ই-মানি ব্যালেন্স</span>
+              <div className="text-2xl font-bold tracking-tight text-[#D12053] dark:text-[#F472B6] font-mono tabular-nums mt-0.5">
+                ৳{Number(bkashWallet.current_balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </div>
             </div>
-            <p className="text-[11px] text-zinc-500 mt-1">
-              ফিল্টারকৃত মোট {stats.count} টি লেনদেন থেকে প্রাপ্ত কমিশন
-            </p>
+          </div>
+          <div className="pt-3 border-t border-[#ECEFE9] dark:border-[#1B2823] flex items-center justify-between text-xs text-[#5A6A63] dark:text-[#8CA097]">
+            <span className="font-mono tabular-nums">
+              ক্যাশ: ৳{Number(bkashWallet.cash_in_hand || 0).toLocaleString('en-IN')}
+            </span>
+            <span className="tabular-nums">{stats.bkashCount} লেনদেন</span>
+          </div>
+        </div>
+
+        {/* Nagad Agent */}
+        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-lg bg-[#E05212] text-white flex items-center justify-center font-bold text-xs">
+                  NG
+                </span>
+                <div>
+                  <h3 className="font-bold text-sm text-[#14201C] dark:text-[#EDF4F0]">
+                    Nagad Agent
+                  </h3>
+                  <p className="text-[11px] text-[#6A7B73] dark:text-[#7A9086] font-mono tabular-nums">
+                    {nagadWallet.account_number}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingWallet(nagadWallet);
+                  setIsWalletModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E5DE] dark:border-[#1F2D28] text-xs font-medium text-[#3C4D46] dark:text-[#A9BCB3] hover:border-[#0F3D34]/40 dark:hover:border-[#2DD4BF]/40 transition-colors"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>এডিট</span>
+              </button>
+            </div>
+            <div className="mt-4">
+              <span className="text-xs text-[#6A7B73] dark:text-[#7A9086]">ই-মানি ব্যালেন্স</span>
+              <div className="text-2xl font-bold tracking-tight text-[#E05212] dark:text-[#FB923C] font-mono tabular-nums mt-0.5">
+                ৳{Number(nagadWallet.current_balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+          </div>
+          <div className="pt-3 border-t border-[#ECEFE9] dark:border-[#1B2823] flex items-center justify-between text-xs text-[#5A6A63] dark:text-[#8CA097]">
+            <span className="font-mono tabular-nums">
+              ক্যাশ: ৳{Number(nagadWallet.cash_in_hand || 0).toLocaleString('en-IN')}
+            </span>
+            <span className="tabular-nums">{stats.nagadCount} লেনদেন</span>
+          </div>
+        </div>
+
+        {/* Commission Summary */}
+        <div className="p-5 sm:p-6 bg-[#0F3D34] text-[#F4F5F2] dark:bg-[#13322B] flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-white/80 flex items-center gap-1.5">
+                <Coins className="w-4 h-4 text-[#6EE7B7]" />
+                <span>অর্জিত কমিশন</span>
+              </span>
+              <span className="text-xs text-white/70 tabular-nums">{stats.count} লেনদেন</span>
+            </div>
+            <div className="text-2xl font-bold text-white mt-3 font-mono tabular-nums">
+              ৳{stats.totalCommission.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </div>
           </div>
 
-          <div className="pt-3 mt-3 border-t border-zinc-100 grid grid-cols-2 gap-2 text-xs">
+          <div className="pt-3 border-t border-white/15 grid grid-cols-2 gap-3 text-xs">
             <div>
-              <span className="text-zinc-500 block text-[10px] uppercase font-bold">ক্যাশ ইন</span>
-              <span className="font-bold text-zinc-900 font-mono">৳ {stats.totalCashIn.toLocaleString('en-IN')}</span>
+              <span className="text-white/65 block">ক্যাশ ইন</span>
+              <span className="font-bold text-white font-mono tabular-nums">
+                ৳{stats.totalCashIn.toLocaleString('en-IN')}
+              </span>
             </div>
             <div>
-              <span className="text-zinc-500 block text-[10px] uppercase font-bold">ক্যাশ আউট</span>
-              <span className="font-bold text-zinc-900 font-mono">৳ {stats.totalCashOut.toLocaleString('en-IN')}</span>
+              <span className="text-white/65 block">ক্যাশ আউট</span>
+              <span className="font-bold text-white font-mono tabular-nums">
+                ৳{stats.totalCashOut.toLocaleString('en-IN')}
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. OPERATIONAL GRID: LEFT (QUICK AGENT ENTRY FORM) + RIGHT (TRANSACTIONS LEDGER) */}
+      {/* 2. Operational Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column (5 cols): Quick Agent Entry Form */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-zinc-200/90 shadow-xs p-5 space-y-5">
-          <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-zinc-900 text-white flex items-center justify-center font-bold">
-                <Smartphone className="w-4 h-4 text-emerald-400" />
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-zinc-900 tracking-tight">দ্রুত এজেন্ট লেনদেন এন্ট্রি</h2>
-                <p className="text-[11px] text-zinc-500">বিকাশ ও নগদ ক্যাশ-ইন / ক্যাশ-আউট হিসাব</p>
-              </div>
-            </div>
+        {/* Entry Form */}
+        <div className="lg:col-span-5 bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] p-5 sm:p-6 space-y-5">
+          <div className="pb-4 border-b border-[#ECEFE9] dark:border-[#1B2823]">
+            <h2 className="text-sm font-bold text-[#14201C] dark:text-[#EDF4F0]">
+              দ্রুত এজেন্ট লেনদেন এন্ট্রি
+            </h2>
+            <p className="text-xs text-[#5A6A63] dark:text-[#8CA097] mt-0.5">
+              বিকাশ ও নগদ ক্যাশ-ইন / ক্যাশ-আউট হিসাব
+            </p>
           </div>
 
-          {/* Provider Selector: bKash vs Nagad vs Rocket */}
           <div>
-            <label className="text-xs font-bold text-zinc-700 block mb-1.5">এজেন্ট অপারেটর বাছুন:</label>
+            <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-2">
+              অপারেটর বাছুন
+            </label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setProvider('bkash')}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                   provider === 'bkash'
-                    ? 'bg-[#e2136e] text-white border-[#e2136e] shadow-xs ring-2 ring-pink-300'
-                    : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                    ? 'bg-[#D12053] text-white border-[#D12053]'
+                    : 'bg-[#F4F5F2] text-[#D12053] border-[#E2E5DE] dark:bg-[#0E1614] dark:text-[#F472B6] dark:border-[#1F2D28]'
                 }`}
               >
-                <span>bKash বিকাশ</span>
+                bKash
               </button>
-
               <button
                 type="button"
                 onClick={() => setProvider('nagad')}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                   provider === 'nagad'
-                    ? 'bg-[#ea580c] text-white border-[#ea580c] shadow-xs ring-2 ring-orange-300'
-                    : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                    ? 'bg-[#E05212] text-white border-[#E05212]'
+                    : 'bg-[#F4F5F2] text-[#E05212] border-[#E2E5DE] dark:bg-[#0E1614] dark:text-[#FB923C] dark:border-[#1F2D28]'
                 }`}
               >
-                <span>Nagad নগদ</span>
+                Nagad
               </button>
-
               <button
                 type="button"
                 onClick={() => setProvider('rocket')}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                   provider === 'rocket'
-                    ? 'bg-[#8b5cf6] text-white border-[#8b5cf6] shadow-xs ring-2 ring-purple-300'
-                    : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
+                    ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                    : 'bg-[#F4F5F2] text-[#6D28D9] border-[#E2E5DE] dark:bg-[#0E1614] dark:text-[#A78BFA] dark:border-[#1F2D28]'
                 }`}
               >
-                <span>Rocket রকেট</span>
+                Rocket
               </button>
             </div>
           </div>
 
-          {/* Service Type Selector */}
           <div>
-            <label className="text-xs font-bold text-zinc-700 block mb-1.5">লেনদেনের ধরন (Service Type):</label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <button
-                type="button"
-                onClick={() => setType('cash_in')}
-                className={`py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                  type === 'cash_in'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-500 ring-2 ring-emerald-200 shadow-2xs'
-                    : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'
-                }`}
-              >
-                <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
-                <span>ক্যাশ ইন</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setType('cash_out')}
-                className={`py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                  type === 'cash_out'
-                    ? 'bg-orange-50 text-orange-800 border-orange-500 ring-2 ring-orange-200 shadow-2xs'
-                    : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'
-                }`}
-              >
-                <ArrowUpRight className="w-4 h-4 text-orange-600" />
-                <span>ক্যাশ আউট</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setType('bill_pay')}
-                className={`py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                  type === 'bill_pay'
-                    ? 'bg-blue-50 text-blue-800 border-blue-500 ring-2 ring-blue-200 shadow-2xs'
-                    : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'
-                }`}
-              >
-                <Zap className="w-4 h-4 text-blue-600" />
-                <span>বিল পে</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setType('dsr_balance_in')}
-                className={`py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                  type === 'dsr_balance_in'
-                    ? 'bg-purple-50 text-purple-800 border-purple-500 ring-2 ring-purple-200 shadow-2xs'
-                    : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'
-                }`}
-              >
-                <RefreshCw className="w-4 h-4 text-purple-600" />
-                <span>DSR লোড</span>
-              </button>
+            <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-2">
+              লেনদেনের ধরন
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { id: 'cash_in', label: 'ক্যাশ ইন', icon: ArrowDownLeft },
+                { id: 'cash_out', label: 'ক্যাশ আউট', icon: ArrowUpRight },
+                { id: 'bill_pay', label: 'বিল পে', icon: Zap },
+                { id: 'dsr_balance_in', label: 'DSR লোড', icon: RefreshCw },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = type === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setType(item.id as AgentTransactionType)}
+                    className={`py-2 px-2 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-colors ${
+                      active
+                        ? 'bg-[#0F3D34] text-[#F4F5F2] border-[#0F3D34] dark:bg-[#14B8A6] dark:text-[#081210] dark:border-[#14B8A6]'
+                        : 'bg-[#F4F5F2] text-[#3C4D46] border-[#E2E5DE] hover:border-[#0F3D34]/40 dark:bg-[#0E1614] dark:text-[#A9BCB3] dark:border-[#1F2D28]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
-            <p className="text-[10px] text-zinc-500 mt-1">
-              {type === 'cash_in' && '• ক্যাশ ইন: গ্রাহক নগদ টাকা দিয়েছে (+ক্যাশ), আপনার B-SIM থেকে ই-মানি কমেছে (-ব্যালেন্স)।'}
-              {type === 'cash_out' && '• ক্যাশ আউট: গ্রাহক এজেন্টকে ব্যালেন্স দিয়েছে (+ব্যালেন্স), আপনি নগদ টাকা দিলেন (-ক্যাশ)।'}
-              {type === 'bill_pay' && '• বিল পে: বিদ্যুৎ/গ্যাস বিল পরিশোধ। B-SIM থেকে ব্যালেন্স কাটবে, গ্রাহক ক্যাশ টাকা দিবে।'}
-              {type === 'dsr_balance_in' && '• ডিএসআর লোড: কোম্পানির প্রতিনিধির কাছ থেকে এজেন্ট সিম ব্যালেন্স ক্রয়।'}
+            <p className="text-[11px] text-[#6A7B73] dark:text-[#7A9086] mt-1.5">
+              {type === 'cash_in' && 'গ্রাহক নগদ দিয়েছে (+ক্যাশ), B-SIM ব্যালেন্স কমেছে।'}
+              {type === 'cash_out' && 'গ্রাহক ব্যালেন্স দিয়েছে (+ই-মানি), নগদ প্রদান (-ক্যাশ)।'}
+              {type === 'bill_pay' && 'B-SIM থেকে বিল পরিশোধ, গ্রাহক নগদ প্রদান করবে।'}
+              {type === 'dsr_balance_in' && 'প্রতিনিধির কাছ থেকে এজেন্ট ব্যালেন্স লোড।'}
             </p>
           </div>
 
-          {/* Amount Input & Quick Chips */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-bold text-zinc-700">টাকার পরিমাণ (Amount ৳):</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3]">
+                টাকার পরিমাণ (৳)
+              </label>
               {calculatedCommission > 0 && (
-                <span className="text-[11px] font-bold text-emerald-600">
-                  কমিশন: ৳ {calculatedCommission}
+                <span className="text-xs font-semibold font-mono tabular-nums text-[#0E7A5F] dark:text-[#34D399]">
+                  কমিশন: ৳{calculatedCommission}
                 </span>
               )}
             </div>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 font-bold text-base">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6A7B73] font-mono font-semibold text-base">
                 ৳
               </span>
               <input
                 type="number"
-                placeholder="যেমন: 2000"
+                placeholder="2000"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-base font-bold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 font-mono transition-all"
+                className="w-full pl-9 pr-3 py-2.5 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-lg font-bold font-mono tabular-nums text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
               />
             </div>
-            {/* Quick Chips */}
             <div className="flex flex-wrap gap-1.5 mt-2">
               {quickAmounts.map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => setAmount(String(q))}
-                  className="px-2.5 py-1 text-[11px] font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-lg transition-colors font-mono"
+                  className="px-2.5 py-1 text-xs font-mono tabular-nums font-medium bg-[#F4F5F2] hover:bg-[#E7EBE3] text-[#24342E] dark:bg-[#0E1614] dark:hover:bg-[#1A2722] dark:text-[#C8D6CE] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-md transition-colors"
                 >
                   +{q.toLocaleString('en-IN')}
                 </button>
@@ -622,343 +598,252 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
             </div>
           </div>
 
-          {/* Customer Phone & TrxID */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-zinc-700 block mb-1">
-                গ্রাহকের মোবাইল নম্বর:
+              <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-1">
+                গ্রাহকের মোবাইল নম্বর
               </label>
               <input
                 type="tel"
                 placeholder="017xxxxxxxx"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono font-bold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-all"
+                className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-mono font-semibold text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-zinc-700">TrxID / ট্রানজেকশন আইডি:</label>
+                <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3]">TrxID</label>
                 <button
                   type="button"
                   onClick={handleAutoGenerateTrx}
-                  className="text-[10px] font-bold text-indigo-600 hover:underline"
+                  className="text-[11px] font-semibold text-[#0F3D34] dark:text-[#2DD4BF] hover:underline"
                 >
                   অটো তৈরি
                 </button>
               </div>
               <input
                 type="text"
-                placeholder="SMS থেকে TrxID দিন"
+                placeholder="SMS থেকে TrxID"
                 value={trxId}
                 onChange={(e) => setTrxId(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono uppercase text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-all"
+                className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-mono uppercase text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
               />
             </div>
           </div>
 
-          {/* Bill Pay Extra Fields (Conditional) */}
           {type === 'bill_pay' && (
-            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2.5 animate-in fade-in">
-              <span className="text-xs font-bold text-blue-900 block">বিল পে বিস্তারিত:</span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] font-semibold text-blue-800 block mb-0.5">বিলের ধরন:</label>
-                  <select
-                    value={billType}
-                    onChange={(e) => setBillType(e.target.value)}
-                    className="w-full px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs text-zinc-900"
-                  >
-                    {commonBillTypes.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-blue-800 block mb-0.5">হিসাব/মিটার নম্বর:</label>
-                  <input
-                    type="text"
-                    placeholder="হিসাব বা বিল নম্বর"
-                    value={billNumber}
-                    onChange={(e) => setBillNumber(e.target.value)}
-                    className="w-full px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs font-mono"
-                  />
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#ECEFE9] dark:border-[#1B2823]">
+              <div>
+                <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-1">বিলের ধরন</label>
+                <select
+                  value={billType}
+                  onChange={(e) => setBillType(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs"
+                >
+                  {commonBillTypes.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-1">মিটার / হিসাব নম্বর</label>
+                <input
+                  type="text"
+                  placeholder="হিসাব নম্বর"
+                  value={billNumber}
+                  onChange={(e) => setBillNumber(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-mono"
+                />
               </div>
             </div>
           )}
 
-          {/* Optional Customer Name & Custom Commission Override */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-medium text-zinc-600 block mb-1">
-                গ্রাহকের নাম / রেফারেন্স (ঐচ্ছিক):
-              </label>
-              <input
-                type="text"
-                placeholder="গ্রাহকের নাম"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-medium text-zinc-600 block mb-1">
-                কমিশন পরিবর্তন (যদি আলাদা হয় ৳):
-              </label>
-              <input
-                type="number"
-                placeholder={`স্বাভাবিক: ৳ ${calculatedCommission}`}
-                value={customCommission}
-                onChange={(e) => setCustomCommission(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-mono text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Optional Note */}
-          <div>
-            <label className="text-xs font-medium text-zinc-600 block mb-1">নোট / মন্তব্য (ঐচ্ছিক):</label>
             <input
               type="text"
-              placeholder="যেকোনো বিশেষ নোট..."
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-all"
+              placeholder="গ্রাহকের নাম (ঐচ্ছিক)"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
+            />
+            <input
+              type="number"
+              placeholder={`কমিশন (স্বাভাবিক ৳${calculatedCommission})`}
+              value={customCommission}
+              onChange={(e) => setCustomCommission(e.target.value)}
+              className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-mono text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
             />
           </div>
 
-          {/* Form Error Banner */}
+          <input
+            type="text"
+            placeholder="নোট / মন্তব্য (ঐচ্ছিক)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
+          />
+
           {formError && (
-            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-600 flex-shrink-0" />
-              <span>{formError}</span>
+            <div className="p-2.5 rounded-lg bg-[#FEF2F2] dark:bg-[#3A1616] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] text-xs font-medium">
+              {formError}
             </div>
           )}
 
-          {/* Action Buttons: Save Only / Save & Print Slip */}
-          <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => handleSubmit(false)}
               disabled={isSubmitting || !amount}
-              className="w-full py-2.5 px-4 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-all shadow-xs flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 px-4 bg-[#0F3D34] hover:bg-[#155E4E] text-[#F4F5F2] dark:bg-[#14B8A6] dark:hover:bg-[#2DD4BF] dark:text-[#081210] disabled:opacity-45 font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5"
             >
               <Check className="w-4 h-4" />
               <span>{isSubmitting ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}</span>
             </button>
-
             <button
               type="button"
               onClick={() => handleSubmit(true)}
               disabled={isSubmitting || !amount}
-              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs transition-all shadow-xs flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 px-4 border border-[#0F3D34] text-[#0F3D34] hover:bg-[#0F3D34]/5 dark:border-[#2DD4BF] dark:text-[#2DD4BF] dark:hover:bg-[#2DD4BF]/10 disabled:opacity-45 font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5"
             >
               <Receipt className="w-4 h-4" />
-              <span>সংরক্ষণ ও স্লিপ প্রিন্ট</span>
+              <span>সংরক্ষণ ও স্লিপ</span>
             </button>
           </div>
         </div>
 
-        {/* Right Column (7 cols): Date Search, Filters & Ledger Records Table */}
+        {/* Right Column: Filters & Ledger */}
         <div className="lg:col-span-7 space-y-4">
-          {/* Filter & Date Search Toolbar */}
-          <div className="bg-white rounded-2xl border border-zinc-200/90 shadow-xs p-4 space-y-3">
-            {/* Top Row: Date Preset Tabs + Export Excel */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
-              {/* Date Filters Tabs */}
-              <div className="flex flex-wrap items-center gap-1 bg-zinc-100 p-1 rounded-xl">
-                <button
-                  onClick={() => setSelectedDateFilter('today')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                    selectedDateFilter === 'today'
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  আজ (Today)
-                </button>
-                <button
-                  onClick={() => setSelectedDateFilter('yesterday')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                    selectedDateFilter === 'yesterday'
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  গতকাল
-                </button>
-                <button
-                  onClick={() => setSelectedDateFilter('week')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                    selectedDateFilter === 'week'
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  ৭ দিন
-                </button>
-                <button
-                  onClick={() => setSelectedDateFilter('month')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                    selectedDateFilter === 'month'
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  এই মাস
-                </button>
-                <button
-                  onClick={() => setSelectedDateFilter('all')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                    selectedDateFilter === 'all'
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  সব রেকর্ড
-                </button>
-                <button
-                  onClick={() => setSelectedDateFilter('custom')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                    selectedDateFilter === 'custom'
-                      ? 'bg-zinc-900 text-white shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  <Calendar className="w-3 h-3" />
-                  <span>তারিখ বাছুন</span>
-                </button>
-                <button
-                  onClick={() => setSelectedDateFilter('range')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                    selectedDateFilter === 'range'
-                      ? 'bg-zinc-900 text-white shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  <CalendarRange className="w-3 h-3" />
-                  <span>পরিসীমা</span>
-                </button>
-              </div>
+          <div className="bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#ECEFE9] dark:border-[#1B2823]">
+              <DateFilterDropdown
+                value={selectedDateFilter}
+                onChange={setSelectedDateFilter}
+                options={[
+                  { id: 'today', label: 'আজ (Today)' },
+                  { id: 'yesterday', label: 'গতকাল (Yesterday)' },
+                  { id: 'week', label: '৭ দিন (7 Days)' },
+                  { id: 'month', label: 'এই মাস (This Month)' },
+                  { id: 'all', label: 'সব রেকর্ড (All Time)' },
+                  { id: 'custom', label: 'তারিখ বাছুন (Pick Date)' },
+                  { id: 'range', label: 'পরিসীমা (Date Range)' },
+                ]}
+                activeLabelOverride={
+                  selectedDateFilter === 'custom'
+                    ? customDate
+                    : selectedDateFilter === 'range'
+                    ? `${customStartDate} → ${customEndDate}`
+                    : undefined
+                }
+                align="left"
+                size="sm"
+              />
 
-              {/* Excel Export Button */}
               <button
+                type="button"
                 onClick={handleExportExcel}
                 disabled={filteredTransactions.length === 0}
-                className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-xl transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#0E7A5F] dark:text-[#34D399] bg-[#F4F5F2] hover:bg-[#E7EBE3] dark:bg-[#0E1614] dark:hover:bg-[#1A2722] border border-[#E2E5DE] dark:border-[#1F2D28] px-3 py-1.5 rounded-lg transition-colors disabled:opacity-45"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>এক্সেল এক্সপোর্ট</span>
+                <span>এক্সেল</span>
               </button>
             </div>
 
-            {/* Custom Date Picker Bar (If Custom Date Active) */}
             {selectedDateFilter === 'custom' && (
-              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-indigo-50/70 border border-indigo-200 rounded-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
                     onClick={() => handleShiftDate('prev')}
-                    className="p-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700"
-                    title="পূর্ববর্তী দিন"
+                    className="p-1.5 rounded-lg bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28]"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
                   <input
                     type="date"
                     value={customDate}
                     onChange={(e) => setCustomDate(e.target.value)}
-                    className="px-2.5 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-bold text-zinc-900 font-mono"
+                    className="px-2.5 py-1 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-mono font-semibold"
                   />
                   <button
+                    type="button"
                     onClick={() => handleShiftDate('next')}
-                    className="p-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700"
-                    title="পরবর্তী দিন"
+                    className="p-1.5 rounded-lg bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28]"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <button
+                  type="button"
                   onClick={() => {
                     const now = new Date();
                     setCustomDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`);
                   }}
-                  className="text-xs font-bold text-indigo-700 hover:underline"
+                  className="text-xs font-semibold text-[#0F3D34] dark:text-[#2DD4BF] hover:underline"
                 >
-                  আজকের তারিখ সেট করুন
+                  আজকের তারিখ
                 </button>
               </div>
             )}
 
-            {/* Date Range Picker Bar (If Range Active) */}
             {selectedDateFilter === 'range' && (
-              <div className="flex flex-wrap items-center gap-2 p-2.5 bg-indigo-50/70 border border-indigo-200 rounded-xl">
-                <span className="text-xs font-bold text-indigo-900">হতে:</span>
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                 <input
                   type="date"
                   value={customStartDate}
                   onChange={(e) => setCustomStartDate(e.target.value)}
-                  className="px-2 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-mono text-zinc-900"
+                  className="px-2.5 py-1 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-mono"
                 />
-                <span className="text-xs font-bold text-indigo-900">পর্যন্ত:</span>
+                <span className="text-[#6A7B73]">to</span>
                 <input
                   type="date"
                   value={customEndDate}
                   onChange={(e) => setCustomEndDate(e.target.value)}
-                  className="px-2 py-1 bg-white border border-indigo-200 rounded-lg text-xs font-mono text-zinc-900"
+                  className="px-2.5 py-1 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-mono"
                 />
               </div>
             )}
 
-            {/* Middle Row: Operator Filter, Service Filter, and Smart Search Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
-              {/* Operator Filter */}
-              <div className="sm:col-span-3">
-                <select
-                  value={providerFilter}
-                  onChange={(e) => setProviderFilter(e.target.value as any)}
-                  className="w-full px-2.5 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-semibold text-zinc-800"
-                >
-                  <option value="all">সব অপারেটর (All)</option>
-                  <option value="bkash">বিকাশ (bKash)</option>
-                  <option value="nagad">নগদ (Nagad)</option>
-                  <option value="rocket">রকেট (Rocket)</option>
-                </select>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <select
+                value={providerFilter}
+                onChange={(e) => setProviderFilter(e.target.value as any)}
+                className="sm:col-span-3 px-2.5 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-medium"
+              >
+                <option value="all">সব অপারেটর</option>
+                <option value="bkash">bKash</option>
+                <option value="nagad">Nagad</option>
+                <option value="rocket">Rocket</option>
+              </select>
 
-              {/* Service Type Filter */}
-              <div className="sm:col-span-3">
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value as any)}
-                  className="w-full px-2.5 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-semibold text-zinc-800"
-                >
-                  <option value="all">সব সার্ভিস (All)</option>
-                  <option value="cash_in">ক্যাশ ইন (Cash In)</option>
-                  <option value="cash_out">ক্যাশ আউট (Cash Out)</option>
-                  <option value="bill_pay">বিল পে (Bill Pay)</option>
-                  <option value="dsr_balance_in">DSR লোড</option>
-                </select>
-              </div>
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as any)}
+                className="sm:col-span-3 px-2.5 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-medium"
+              >
+                <option value="all">সব সার্ভিস</option>
+                <option value="cash_in">ক্যাশ ইন</option>
+                <option value="cash_out">ক্যাশ আউট</option>
+                <option value="bill_pay">বিল পে</option>
+                <option value="dsr_balance_in">DSR লোড</option>
+              </select>
 
-              {/* Smart Search Input */}
               <div className="sm:col-span-6 relative">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#7A8A82] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="নম্বর, TrxID, গ্রাহক বা নোট খুঁজুন..."
+                  placeholder="নম্বর, TrxID বা নাম খুঁজুন..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 transition-all"
+                  className="w-full pl-9 pr-7 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
                 />
                 {searchQuery && (
                   <button
+                    type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A8A82]"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -966,57 +851,52 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
               </div>
             </div>
 
-            {/* Active Filter Summary Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 text-[11px] text-zinc-500 font-medium">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-zinc-900">রেকর্ড: {filteredTransactions.length} টি</span>
-                <span>•</span>
-                <span className="text-emerald-700 font-semibold">
-                  ক্যাশ ইন: ৳ {stats.totalCashIn.toLocaleString('en-IN')}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECEFE9] dark:border-[#1B2823] text-xs text-[#5A6A63] dark:text-[#8CA097]">
+              <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
+                <span className="font-semibold text-[#14201C] dark:text-[#EDF4F0]">
+                  {filteredTransactions.length} টি
                 </span>
-                <span>•</span>
-                <span className="text-orange-700 font-semibold">
-                  ক্যাশ আউট: ৳ {stats.totalCashOut.toLocaleString('en-IN')}
-                </span>
-                <span>•</span>
-                <span className="text-blue-700 font-semibold">
-                  কমিশন: ৳ {stats.totalCommission.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </span>
+                <span>·</span>
+                <span className="text-[#0E7A5F] dark:text-[#34D399]">ইন ৳{stats.totalCashIn.toLocaleString('en-IN')}</span>
+                <span>·</span>
+                <span className="text-[#E05212] dark:text-[#FB923C]">আউট ৳{stats.totalCashOut.toLocaleString('en-IN')}</span>
+                <span>·</span>
+                <span>কমিশন ৳{stats.totalCommission.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
 
               {(selectedDateFilter !== 'today' || providerFilter !== 'all' || typeFilter !== 'all' || searchQuery) && (
                 <button
+                  type="button"
                   onClick={resetAllFilters}
-                  className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 font-bold"
+                  className="flex items-center gap-1 text-[#0F3D34] dark:text-[#2DD4BF] font-semibold hover:underline"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>ফিল্টার মুছুন</span>
+                  <span>রিসেট</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Transactions Ledger List / Table */}
-          <div className="bg-white rounded-2xl border border-zinc-200/90 shadow-xs overflow-hidden">
-            <div className="px-5 py-3 border-b border-zinc-100 flex items-center justify-between">
-              <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">
-                এজেন্ট লেনদেন খাতা (Ledger Records)
+          <div className="bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#ECEFE9] dark:border-[#1B2823] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#14201C] dark:text-[#EDF4F0]">
+                এজেন্ট লেনদেন খাতা
               </h3>
-              <span className="text-[11px] text-zinc-400 font-medium">
-                সর্বশেষ লেনদেন উপরে
-              </span>
+              <span className="text-xs text-[#6A7B73] dark:text-[#7A9086]">সর্বশেষ উপরে</span>
             </div>
 
             {filteredTransactions.length === 0 ? (
-              <div className="p-12 text-center text-zinc-400">
-                <Smartphone className="w-10 h-10 mx-auto text-zinc-300 stroke-1 mb-2" />
-                <p className="text-xs font-semibold text-zinc-600">কোনো এজেন্ট লেনদেন পাওয়া যায়নি</p>
-                <p className="text-[11px] text-zinc-400 mt-1">
-                  বাঁদিকের ফরম থেকে নতুন ক্যাশ-ইন বা ক্যাশ-আউট এন্ট্রি করুন
+              <div className="p-14 text-center space-y-1.5">
+                <Smartphone className="w-8 h-8 mx-auto text-[#B5C0B8] dark:text-[#3A4F46] stroke-1 mb-2" />
+                <p className="text-sm font-semibold text-[#24342E] dark:text-[#D9E4DE]">
+                  কোনো এজেন্ট লেনদেন পাওয়া যায়নি
+                </p>
+                <p className="text-xs text-[#6A7B73] dark:text-[#7A9086]">
+                  বাঁদিকের ফরম থেকে নতুন এন্ট্রি যুক্ত করুন
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-zinc-100 max-h-[620px] overflow-y-auto">
+              <div className="divide-y divide-[#ECEFE9] dark:divide-[#1B2823] max-h-[620px] overflow-y-auto">
                 {filteredTransactions.map((tx) => {
                   const dateObj = new Date(tx.created_at);
                   const timeFormatted = dateObj.toLocaleTimeString('en-US', {
@@ -1029,21 +909,28 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
                     month: 'short',
                   });
 
+                  const typeLabel =
+                    tx.type === 'cash_in'
+                      ? 'ক্যাশ ইন'
+                      : tx.type === 'cash_out'
+                      ? 'ক্যাশ আউট'
+                      : tx.type === 'bill_pay'
+                      ? 'বিল পে'
+                      : 'DSR লোড';
+
                   return (
                     <div
                       key={tx.id}
-                      className="p-4 hover:bg-zinc-50/80 transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                      className="px-5 py-3.5 hover:bg-[#F8F9F7] dark:hover:bg-[#15201C] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      {/* Left: Provider + Type Badge + Customer Info */}
                       <div className="flex items-start gap-3">
-                        {/* Provider Indicator Icon */}
                         <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-black text-xs text-white ${
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-bold text-xs text-white ${
                             tx.provider === 'bkash'
-                              ? 'bg-[#e2136e]'
+                              ? 'bg-[#D12053]'
                               : tx.provider === 'nagad'
-                              ? 'bg-[#ea580c]'
-                              : 'bg-[#8b5cf6]'
+                              ? 'bg-[#E05212]'
+                              : 'bg-[#6D28D9]'
                           }`}
                         >
                           {tx.provider === 'bkash' ? 'bK' : tx.provider === 'nagad' ? 'NG' : 'RC'}
@@ -1051,68 +938,42 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
 
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            {/* Type Badge */}
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 ${
-                                tx.type === 'cash_in'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : tx.type === 'cash_out'
-                                  ? 'bg-orange-50 text-orange-700 border border-orange-200'
-                                  : tx.type === 'bill_pay'
-                                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                  : 'bg-purple-50 text-purple-700 border border-purple-200'
-                              }`}
-                            >
-                              {tx.type === 'cash_in' && <ArrowDownLeft className="w-3 h-3" />}
-                              {tx.type === 'cash_out' && <ArrowUpRight className="w-3 h-3" />}
-                              {tx.type === 'bill_pay' && <Zap className="w-3 h-3" />}
-                              {tx.type === 'dsr_balance_in' && <RefreshCw className="w-3 h-3" />}
-                              <span>
-                                {tx.type === 'cash_in'
-                                  ? 'ক্যাশ ইন'
-                                  : tx.type === 'cash_out'
-                                  ? 'ক্যাশ আউট'
-                                  : tx.type === 'bill_pay'
-                                  ? 'বিল পে'
-                                  : 'DSR লোড'}
-                              </span>
+                            <span className="text-xs font-semibold text-[#14201C] dark:text-[#EDF4F0]">
+                              {typeLabel}
                             </span>
-
-                            {/* Customer Phone (click to copy) */}
+                            <span aria-hidden="true" className="text-[#B8C1B8] dark:text-[#3A4F46]">·</span>
                             <button
+                              type="button"
                               onClick={() => handleCopyText(tx.customer_phone, `phone-${tx.id}`)}
-                              className="font-bold text-xs font-mono text-zinc-900 hover:text-indigo-600 flex items-center gap-1"
-                              title="কপি করতে ক্লিক করুন"
+                              className="font-semibold text-xs font-mono tabular-nums text-[#14201C] dark:text-[#EDF4F0] hover:text-[#0F3D34] dark:hover:text-[#2DD4BF] inline-flex items-center gap-1"
                             >
                               <span>{tx.customer_phone}</span>
                               {copiedId === `phone-${tx.id}` ? (
-                                <Check className="w-3 h-3 text-emerald-600" />
+                                <Check className="w-3 h-3 text-[#0E7A5F]" />
                               ) : (
-                                <Copy className="w-3 h-3 text-zinc-400 opacity-60 hover:opacity-100" />
+                                <Copy className="w-3 h-3 text-[#9BA8A1]" />
                               )}
                             </button>
-
                             {tx.customer_name && (
-                              <span className="text-[11px] text-zinc-500 font-medium">
+                              <span className="text-xs text-[#6A7B73] dark:text-[#7A9086]">
                                 ({tx.customer_name})
                               </span>
                             )}
                           </div>
 
-                          {/* Sub line: Date & Time + TrxID + Bill Info */}
-                          <div className="flex items-center gap-2 mt-1 text-[11px] text-zinc-400 font-mono flex-wrap">
-                            <span className="text-zinc-600 font-semibold">{dateFormatted}, {timeFormatted}</span>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[#6A7B73] dark:text-[#7A9086] font-mono flex-wrap">
+                            <span className="tabular-nums">{dateFormatted}, {timeFormatted}</span>
                             {tx.trx_id && (
                               <>
-                                <span>•</span>
+                                <span>·</span>
                                 <button
+                                  type="button"
                                   onClick={() => handleCopyText(tx.trx_id!, `trx-${tx.id}`)}
-                                  className="text-indigo-600 font-semibold hover:underline flex items-center gap-0.5"
-                                  title="TrxID কপি করুন"
+                                  className="text-[#0F3D34] dark:text-[#2DD4BF] font-medium hover:underline inline-flex items-center gap-0.5"
                                 >
-                                  <span>Trx: {tx.trx_id}</span>
+                                  <span>{tx.trx_id}</span>
                                   {copiedId === `trx-${tx.id}` ? (
-                                    <Check className="w-2.5 h-2.5 text-emerald-600" />
+                                    <Check className="w-2.5 h-2.5" />
                                   ) : (
                                     <Copy className="w-2.5 h-2.5" />
                                   )}
@@ -1121,64 +982,65 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
                             )}
                             {tx.bill_type && (
                               <>
-                                <span>•</span>
-                                <span className="text-zinc-600">{tx.bill_type}</span>
+                                <span>·</span>
+                                <span>{tx.bill_type}</span>
                               </>
                             )}
                             {tx.note && (
                               <>
-                                <span>•</span>
-                                <span className="text-zinc-500 italic">{tx.note}</span>
+                                <span>·</span>
+                                <span className="italic font-sans">{tx.note}</span>
                               </>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      {/* Right: Amount + Commission + Action Buttons */}
-                      <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100">
+                      <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-4">
                         <div className="text-left sm:text-right">
-                          <div className="text-sm font-black text-zinc-900 font-mono">
-                            ৳ {Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          <div className="text-sm font-bold text-[#14201C] dark:text-[#EDF4F0] font-mono tabular-nums">
+                            ৳{Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </div>
-                          <div className="text-[10px] text-emerald-700 font-bold font-mono">
-                            +কমিশন: ৳ {Number(tx.commission || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          <div className="text-[11px] text-[#0E7A5F] dark:text-[#34D399] font-medium font-mono tabular-nums">
+                            +৳{Number(tx.commission || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })} কমিশন
                           </div>
                         </div>
 
                         <div className="flex items-center gap-1">
-                          {/* Print Slip Button */}
                           <button
+                            type="button"
                             onClick={() => setPrintingTx(tx)}
-                            className="p-1.5 text-zinc-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors border border-zinc-200"
-                            title="রিসিট / স্লিপ প্রিন্ট"
+                            className="p-1.5 text-[#5A6A63] hover:text-[#0F3D34] hover:bg-[#E7EBE3] dark:text-[#8CA097] dark:hover:text-[#2DD4BF] dark:hover:bg-[#1F2D28] rounded-lg transition-colors"
+                            title="স্লিপ প্রিন্ট"
                           >
-                            <Receipt className="w-4 h-4 text-emerald-600" />
+                            <Receipt className="w-4 h-4" />
                           </button>
 
-                          {/* Delete Button with inline confirmation */}
                           {deleteConfirmId === tx.id ? (
-                            <div className="flex items-center gap-1 bg-red-50 p-1 rounded-lg border border-red-200">
+                            <div className="flex items-center gap-1">
                               <button
+                                type="button"
                                 onClick={async () => {
                                   await onDeleteTransaction(tx.id);
                                   setDeleteConfirmId(null);
                                 }}
-                                className="text-[10px] font-bold text-red-700 hover:underline px-1"
+                                className="px-2 py-1 rounded-md bg-[#C0392B] text-white text-[11px] font-semibold"
                               >
-                                নিশ্চিত?
+                                নিশ্চিত
                               </button>
                               <button
+                                type="button"
                                 onClick={() => setDeleteConfirmId(null)}
-                                className="text-[10px] text-zinc-500 hover:text-zinc-700"
+                                className="p-1 text-[#6A7B73]"
                               >
-                                <X className="w-3 h-3" />
+                                <X className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           ) : (
                             <button
+                              type="button"
                               onClick={() => setDeleteConfirmId(tx.id)}
-                              className="p-1.5 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                              className="p-1.5 text-[#7A8A82] hover:text-[#C0392B] hover:bg-[#FEF2F2] dark:hover:text-[#F87171] dark:hover:bg-[#3A1616] rounded-lg transition-colors"
                               title="মুছুন"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -1195,7 +1057,6 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
         </div>
       </div>
 
-      {/* 3. AGENT RECEIPT / SLIP PRINT MODAL */}
       {printingTx && (
         <AgentReceiptModal
           transaction={printingTx}
@@ -1209,17 +1070,17 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
         />
       )}
 
-      {/* 4. WALLET SETTINGS / DSR LOAD MODAL */}
       {isWalletModalOpen && editingWallet && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <h3 className="text-sm font-black text-zinc-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1210]/70 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#ECEFE9] dark:border-[#1B2823] pb-3">
+              <h3 className="text-sm font-bold text-[#14201C] dark:text-[#EDF4F0]">
                 {editingWallet.provider === 'bkash' ? 'বিকাশ' : 'নগদ'} এজেন্ট ওয়ালেট সেটিংস
               </h3>
               <button
+                type="button"
                 onClick={() => setIsWalletModalOpen(false)}
-                className="p-1 text-zinc-400 hover:text-zinc-600 rounded-lg"
+                className="p-1 text-[#6A7B73] hover:text-[#14201C] dark:hover:text-[#EDF4F0] rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1227,20 +1088,22 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-zinc-700 block mb-1">এজেন্ট সিম নম্বর:</label>
+                <label className="font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-1">
+                  এজেন্ট সিম নম্বর
+                </label>
                 <input
                   type="text"
                   value={editingWallet.account_number}
                   onChange={(e) =>
                     setEditingWallet({ ...editingWallet, account_number: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-zinc-300 rounded-xl font-mono text-xs"
+                  className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="font-bold text-zinc-700 block mb-1">
-                  বর্তমান ডিজিটাল ব্যালেন্স (ই-মানি ৳):
+                <label className="font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-1">
+                  বর্তমান ডিজিটাল ব্যালেন্স (ই-মানি ৳)
                 </label>
                 <input
                   type="number"
@@ -1251,16 +1114,13 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
                       current_balance: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full px-3 py-2 border border-zinc-300 rounded-xl font-mono font-bold text-sm text-zinc-900"
+                  className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg font-mono font-bold text-sm"
                 />
-                <p className="text-[10px] text-zinc-500 mt-1">
-                  * DSR থেকে নতুন ব্যালেন্স লোড নিলে বা প্রাথমিক ব্যালেন্স বসাতে এখানে আপডেট করুন।
-                </p>
               </div>
 
               <div>
-                <label className="font-bold text-zinc-700 block mb-1">
-                  ক্যাশ ইন হ্যান্ড (ক্যাশ ড্রয়ার শেয়ার ৳):
+                <label className="font-semibold text-[#3C4D46] dark:text-[#A9BCB3] block mb-1">
+                  ক্যাশ ইন হ্যান্ড (৳)
                 </label>
                 <input
                   type="number"
@@ -1271,16 +1131,16 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
                       cash_in_hand: Number(e.target.value) || 0,
                     })
                   }
-                  className="w-full px-3 py-2 border border-zinc-300 rounded-xl font-mono text-xs"
+                  className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg font-mono text-xs"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#ECEFE9] dark:border-[#1B2823]">
               <button
                 type="button"
                 onClick={() => setIsWalletModalOpen(false)}
-                className="px-3 py-1.5 rounded-xl border border-zinc-300 text-xs text-zinc-700 hover:bg-zinc-50"
+                className="px-3.5 py-2 rounded-lg border border-[#E2E5DE] dark:border-[#1F2D28] text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3]"
               >
                 বাতিল
               </button>
@@ -1290,7 +1150,7 @@ export const AgentSection: React.FC<AgentSectionProps> = ({
                   await onUpdateWallet(editingWallet);
                   setIsWalletModalOpen(false);
                 }}
-                className="px-4 py-1.5 rounded-xl bg-zinc-900 text-white font-bold text-xs hover:bg-zinc-800"
+                className="px-4 py-2 rounded-lg bg-[#0F3D34] text-[#F4F5F2] dark:bg-[#14B8A6] dark:text-[#081210] font-bold text-xs"
               >
                 সংরক্ষণ করুন
               </button>

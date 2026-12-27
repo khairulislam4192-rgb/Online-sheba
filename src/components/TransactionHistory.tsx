@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { PaymentMethod, Transaction, DateFilterType } from '../types';
 import { exportTransactionsToExcel, TWELVE_HOURS_MS } from '../lib/api';
+import { DateFilterDropdown } from './DateFilterDropdown';
 
 interface TransactionHistoryProps {
   transactions: Transaction[];
@@ -338,295 +339,196 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({
   const renderPaymentBadge = (method: PaymentMethod) => {
     switch (method) {
       case 'cash':
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-            Cash
-          </span>
-        );
+        return <span className="text-[11px] font-semibold text-[#0E7A5F] dark:text-[#34D399]">Cash</span>;
       case 'bkash':
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 text-[#e2136e] border border-pink-300">
-            bKash
-          </span>
-        );
+        return <span className="text-[11px] font-semibold text-[#D12053] dark:text-[#F472B6]">bKash</span>;
       case 'nagad':
-        return (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-[#ea580c] border border-orange-300">
-            Nagad
-          </span>
-        );
+        return <span className="text-[11px] font-semibold text-[#E05212] dark:text-[#FB923C]">Nagad</span>;
     }
   };
 
   const dateFilterButtons = [
     { id: 'today', label: 'Today (আজ)' },
     { id: 'yesterday', label: 'Yesterday (গতকাল)' },
-    { id: 'week', label: '7 Days' },
-    { id: 'month', label: 'This Month' },
+    { id: 'week', label: '7 Days (৭ দিন)' },
+    { id: 'month', label: 'This Month (চলতি মাস)' },
     { id: 'all', label: 'All Dates (সব)' },
-    { id: 'custom', label: '📅 Pick Date (তারিখ বাছুন)' },
-    { id: 'range', label: '📅 Range (পরিসীমা)' },
-  ] as const;
+    { id: 'custom', label: 'Pick Date (তারিখ বাছুন)' },
+    { id: 'range', label: 'Date Range (পরিসীমা)' },
+  ];
 
   return (
-    <div className="bg-white rounded-2xl border border-zinc-200/90 shadow-xs overflow-hidden flex flex-col h-full">
+    <section className="bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] overflow-hidden flex flex-col h-full">
       {/* Header Bar */}
-      <div className="p-4 sm:p-5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-5 border-b border-[#ECEFE9] dark:border-[#1B2823] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-zinc-900 tracking-tight flex items-center gap-1.5">
-              <span>Transaction Ledger</span>
-              <span className="text-zinc-400 font-normal">/</span>
-              <span className="text-xs font-semibold text-zinc-600">হিসাব খাতা</span>
+            <h3 className="text-sm font-bold text-[#14201C] dark:text-[#EDF4F0]">
+              Transaction Ledger
             </h3>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-800">
-              {filteredList.length} Records
+            <span aria-hidden="true" className="text-[#9BA8A1] dark:text-[#4D6359]">·</span>
+            <span className="text-xs font-medium text-[#5A6A63] dark:text-[#8CA097] tabular-nums">
+              {filteredList.length} records
             </span>
           </div>
-          <p className="text-xs text-zinc-500 mt-0.5 flex items-center gap-1.5">
-            <span>Accounts for {shopName}</span>
-            <span className="text-zinc-300">•</span>
-            <span className="text-amber-600 font-semibold flex items-center gap-1 text-[11px]">
-              <Clock className="w-3 h-3" /> 12h Deletion Policy Active
-            </span>
+          <p className="text-xs text-[#5A6A63] dark:text-[#8CA097] mt-0.5">
+            {shopName} · Entries lock after 12 hours
           </p>
         </div>
 
-        {/* Search & Export Buttons */}
         <div className="flex items-center gap-2">
-          <div className="relative flex-1 sm:w-60">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <div className="relative flex-1 sm:w-56">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#7A8A82] dark:text-[#5E756B]" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search record, customer, or date..."
-              className="w-full pl-8 pr-3 py-1.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+              placeholder="Search ledger..."
+              className="w-full pl-8 pr-7 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs text-[#14201C] dark:text-[#EDF4F0] placeholder:text-[#7A8A82] dark:placeholder:text-[#556B61] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#7A8A82] hover:text-[#14201C] dark:hover:text-[#EDF4F0]"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
           <button
+            type="button"
             onClick={handleExportXLSX}
             disabled={filteredList.length === 0}
-            title="Export clean Excel (.XLSX) ledger with separate columns"
-            className="p-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs disabled:opacity-50"
+            title="Export Excel (.xlsx)"
+            className="h-9 px-3 rounded-lg border border-[#E2E5DE] dark:border-[#1F2D28] bg-[#F4F5F2] hover:bg-[#E7EBE3] dark:bg-[#0E1614] dark:hover:bg-[#1A2722] text-[#0E7A5F] dark:text-[#34D399] text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-45 shrink-0"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-            <span className="hidden sm:inline">Export Excel</span>
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Excel</span>
           </button>
         </div>
       </div>
 
       {deleteError && (
-        <div className="mx-4 mt-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center justify-between">
+        <div className="mx-5 mt-3 p-2.5 rounded-lg bg-[#FEF2F2] dark:bg-[#3A1616] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] text-xs font-medium flex items-center justify-between">
           <span>{deleteError}</span>
-          <button onClick={() => setDeleteError(null)} className="text-rose-500 hover:text-rose-800">
+          <button onClick={() => setDeleteError(null)}>
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Date Search & Navigation Section (Dedicated for tarikh onujayi sales search) */}
-      <div className="border-b border-zinc-200/80 bg-zinc-50/70 p-3 sm:px-4 space-y-2.5">
+      {/* Date Filter & Inline Stats Strip */}
+      <div className="border-b border-[#ECEFE9] dark:border-[#1B2823] bg-[#F8F9F7] dark:bg-[#0E1614] px-5 py-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800">
-            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Search by Date (তারিখ অনুযায়ী বিক্রয় ও হিসাব খুঁজুন):</span>
+          <div className="flex items-center gap-2 text-xs text-[#3C4D46] dark:text-[#A9BCB3]">
+            <span className="font-semibold">
+              {activeDateFilter === 'custom'
+                ? formatDisplayDate(activeCustomDate)
+                : activeDateFilter === 'today'
+                ? "Today's Sales"
+                : activeDateFilter === 'yesterday'
+                ? "Yesterday's Sales"
+                : 'Filtered Sales'}
+            </span>
+            <span className="font-mono tabular-nums font-bold text-[#14201C] dark:text-[#EDF4F0]">
+              ৳{summaryMetrics.salesTotal.toLocaleString('en-IN')}
+            </span>
+            <span className="hidden sm:inline text-[#6A7B73] dark:text-[#7A9086]">
+              · Cash ৳{summaryMetrics.cashSales.toLocaleString('en-IN')} · bKash ৳{summaryMetrics.bkashSales.toLocaleString('en-IN')} · Nagad ৳{summaryMetrics.nagadSales.toLocaleString('en-IN')}
+            </span>
           </div>
 
-          {/* Quick Date Presets */}
-          <div className="flex flex-wrap items-center gap-1">
-            {dateFilterButtons.map((btn) => (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => handleSetDateFilter(btn.id as DateFilterType)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all ${
-                  activeDateFilter === btn.id
-                    ? 'bg-indigo-600 text-white shadow-2xs font-bold'
-                    : 'bg-white border border-zinc-200/80 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
-                }`}
-              >
-                {btn.label}
-              </button>
-            ))}
-          </div>
+          <DateFilterDropdown
+            value={activeDateFilter}
+            onChange={(val) => handleSetDateFilter(val)}
+            options={dateFilterButtons.map((b) => ({ id: b.id as DateFilterType, label: b.label }))}
+            activeLabelOverride={
+              activeDateFilter === 'custom'
+                ? formatDisplayDate(activeCustomDate)
+                : activeDateFilter === 'range'
+                ? `${activeStartDate} → ${activeEndDate}`
+                : undefined
+            }
+            align="right"
+            size="sm"
+          />
         </div>
 
-        {/* When Single Date Filter is Selected: Date Selector Controls */}
         {activeDateFilter === 'custom' && (
-          <div className="bg-white border border-indigo-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 animate-in fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECEFE9] dark:border-[#1B2823]">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-indigo-950 flex items-center gap-1">
-                <span>নির্দিষ্ট দিন:</span>
-              </span>
-
-              {/* Prev Day Button */}
               <button
                 type="button"
                 onClick={handlePrevDay}
-                title="Previous Day (আগের দিন)"
-                className="p-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-100 text-zinc-700 transition-colors"
+                className="p-1.5 rounded-lg border border-[#E2E5DE] dark:border-[#1F2D28] bg-white dark:bg-[#111A17] hover:bg-[#F4F5F2] dark:hover:bg-[#1A2722]"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-
-              {/* Native Date Picker */}
               <input
                 type="date"
                 value={activeCustomDate}
                 onChange={(e) => handleSetCustomDate(e.target.value)}
-                className="px-2.5 py-1 text-xs font-bold text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer shadow-2xs"
+                className="px-2.5 py-1 text-xs font-mono font-semibold bg-white dark:bg-[#111A17] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg focus:outline-none"
               />
-
-              {/* Next Day Button */}
               <button
                 type="button"
                 onClick={handleNextDay}
-                title="Next Day (পরের দিন)"
-                className="p-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-100 text-zinc-700 transition-colors"
+                className="p-1.5 rounded-lg border border-[#E2E5DE] dark:border-[#1F2D28] bg-white dark:bg-[#111A17] hover:bg-[#F4F5F2] dark:hover:bg-[#1A2722]"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
-
-              {/* Today Button */}
               <button
                 type="button"
                 onClick={handleJumpToday}
-                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold rounded-lg text-xs transition-colors"
+                className="px-2.5 py-1 bg-[#0F3D34] text-white dark:bg-[#14B8A6] dark:text-[#081210] font-semibold rounded-lg text-xs"
               >
-                Today (আজ)
+                Today
               </button>
             </div>
-
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-bold text-indigo-900 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200">
-                {formatDisplayDate(activeCustomDate)}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleSetDateFilter('all')}
-                className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-800 underline flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" /> Show All Dates
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* When Date Range Filter is Selected: Range Picker Controls */}
-        {activeDateFilter === 'range' && (
-          <div className="bg-white border border-indigo-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 animate-in fade-in text-xs">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-indigo-950 flex items-center gap-1">
-                <CalendarRange className="w-3.5 h-3.5 text-indigo-600" />
-                <span>পরিসীমা:</span>
-              </span>
-
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] text-zinc-500 font-medium">শুরু (From):</span>
-                <input
-                  type="date"
-                  value={activeStartDate}
-                  onChange={(e) => handleSetStartDate(e.target.value)}
-                  className="px-2 py-1 text-xs font-bold text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none cursor-pointer"
-                />
-              </div>
-
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] text-zinc-500 font-medium">শেষ (To):</span>
-                <input
-                  type="date"
-                  value={activeEndDate}
-                  onChange={(e) => handleSetEndDate(e.target.value)}
-                  className="px-2 py-1 text-xs font-bold text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-lg focus:outline-none cursor-pointer"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const now = new Date();
-                  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-                  handleSetStartDate(getLocalDateString(start));
-                  handleSetEndDate(getLocalDateString(now));
-                }}
-                className="px-2 py-0.5 bg-zinc-100 hover:bg-zinc-200 rounded font-semibold text-zinc-700 text-[11px]"
-              >
-                This Month
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetDateFilter('all')}
-                className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-800 underline flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" /> Show All
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Date Filter Sales Stats Summary Bar */}
-        <div className="bg-emerald-50/70 border border-emerald-200/90 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-emerald-950 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-              <span>
-                {activeDateFilter === 'custom'
-                  ? `Sales on ${formatDisplayDate(activeCustomDate)}:`
-                  : activeDateFilter === 'today'
-                  ? "Today's Sales (আজকের মোট বিক্রি):"
-                  : activeDateFilter === 'yesterday'
-                  ? "Yesterday's Sales (গতকালের বিক্রি):"
-                  : 'Filtered Sales (মোট বিক্রি):'}
-              </span>
-            </span>
-
-            <span className="font-mono font-extrabold text-sm text-emerald-900">
-              ৳{summaryMetrics.salesTotal.toLocaleString('en-IN')}
-            </span>
-            <span className="text-[11px] font-semibold text-emerald-800">
-              ({summaryMetrics.salesCount} টি বিক্রি)
-            </span>
-
-            {/* Micro Breakdown */}
-            <div className="flex items-center gap-1.5 ml-1 text-[11px] font-medium text-zinc-700">
-              <span className="text-zinc-400">•</span>
-              <span>Cash: <b className="font-mono text-emerald-900">৳{summaryMetrics.cashSales.toLocaleString('en-IN')}</b></span>
-              <span className="text-zinc-400">•</span>
-              <span>bKash: <b className="font-mono text-[#e2136e]">৳{summaryMetrics.bkashSales.toLocaleString('en-IN')}</b></span>
-              <span className="text-zinc-400">•</span>
-              <span>Nagad: <b className="font-mono text-[#ea580c]">৳{summaryMetrics.nagadSales.toLocaleString('en-IN')}</b></span>
-            </div>
-          </div>
-
-          {activeDateFilter !== 'all' && (
             <button
               type="button"
               onClick={() => handleSetDateFilter('all')}
-              className="text-[11px] font-bold text-emerald-900 hover:text-emerald-950 bg-emerald-100 hover:bg-emerald-200 px-2 py-0.5 rounded-md transition-colors"
+              className="text-xs font-semibold text-[#0F3D34] dark:text-[#2DD4BF] hover:underline flex items-center gap-1"
             >
-              Reset / View All
+              <RotateCcw className="w-3 h-3" /> Show All
             </button>
-          )}
-        </div>
+          </div>
+        )}
+
+        {activeDateFilter === 'range' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECEFE9] dark:border-[#1B2823] text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <CalendarRange className="w-3.5 h-3.5 text-[#0F3D34] dark:text-[#2DD4BF]" />
+              <input
+                type="date"
+                value={activeStartDate}
+                onChange={(e) => handleSetStartDate(e.target.value)}
+                className="px-2 py-1 text-xs font-mono font-semibold bg-white dark:bg-[#111A17] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg"
+              />
+              <span className="text-[#6A7B73]">to</span>
+              <input
+                type="date"
+                value={activeEndDate}
+                onChange={(e) => handleSetEndDate(e.target.value)}
+                className="px-2 py-1 text-xs font-mono font-semibold bg-white dark:bg-[#111A17] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSetDateFilter('all')}
+              className="text-xs font-semibold text-[#0F3D34] dark:text-[#2DD4BF] hover:underline flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" /> Show All
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Tabs Filter (Type: All / Sales / Expenses & Payment Method) */}
-      <div className="border-b border-zinc-100 px-4 bg-zinc-50/50 flex flex-wrap items-center justify-between gap-2 py-1.5">
-        {/* Type Filter */}
-        <div className="flex gap-1">
+      {/* Interactive Filter Tabs */}
+      <div className="border-b border-[#ECEFE9] dark:border-[#1B2823] px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
           {(
             [
               { id: 'all', label: `All (${filteredList.length})` },
@@ -637,10 +539,10 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({
             <button
               key={t.id}
               onClick={() => setFilterType(t.id)}
-              className={`py-1 px-3 text-xs font-bold rounded-lg transition-all ${
+              className={`py-1 px-2.5 text-xs font-semibold rounded-md transition-colors tabular-nums ${
                 filterType === t.id
-                  ? 'bg-zinc-900 text-white shadow-2xs'
-                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50'
+                  ? 'bg-[#0F3D34] text-[#F4F5F2] dark:bg-[#14B8A6] dark:text-[#081210]'
+                  : 'text-[#5A6A63] hover:text-[#14201C] hover:bg-[#F4F5F2] dark:text-[#8CA097] dark:hover:text-[#EDF4F0] dark:hover:bg-[#1A2722]'
               }`}
             >
               {t.label}
@@ -648,52 +550,34 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({
           ))}
         </div>
 
-        {/* Payment Method Quick Filter */}
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-zinc-500">
-          <Filter className="w-3 h-3 text-zinc-400" />
-          <button
-            onClick={() => setFilterPayment('all')}
-            className={`px-2 py-0.5 rounded-md ${
-              filterPayment === 'all' ? 'bg-zinc-200 text-zinc-900 font-bold' : 'hover:bg-zinc-100 text-zinc-600'
-            }`}
-          >
-            All
-          </button>
-          <button
-            onClick={() => setFilterPayment('cash')}
-            className={`px-2 py-0.5 rounded-md ${
-              filterPayment === 'cash' ? 'bg-emerald-100 text-emerald-800 font-bold' : 'hover:bg-zinc-100 text-zinc-600'
-            }`}
-          >
-            Cash
-          </button>
-          <button
-            onClick={() => setFilterPayment('bkash')}
-            className={`px-2 py-0.5 rounded-md ${
-              filterPayment === 'bkash' ? 'bg-pink-100 text-[#e2136e] font-bold' : 'hover:bg-zinc-100 text-zinc-600'
-            }`}
-          >
-            bKash
-          </button>
-          <button
-            onClick={() => setFilterPayment('nagad')}
-            className={`px-2 py-0.5 rounded-md ${
-              filterPayment === 'nagad' ? 'bg-orange-100 text-[#ea580c] font-bold' : 'hover:bg-zinc-100 text-zinc-600'
-            }`}
-          >
-            Nagad
-          </button>
+        <div className="flex items-center gap-1 text-xs">
+          <Filter className="w-3 h-3 text-[#7A8A82] mr-0.5" />
+          {(['all', 'cash', 'bkash', 'nagad'] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => setFilterPayment(m)}
+              className={`px-2 py-1 rounded-md font-medium capitalize transition-colors ${
+                filterPayment === m
+                  ? 'bg-[#E7EBE3] text-[#14201C] dark:bg-[#1F2D28] dark:text-[#EDF4F0] font-semibold'
+                  : 'text-[#5A6A63] hover:bg-[#F4F5F2] dark:text-[#8CA097] dark:hover:bg-[#1A2722]'
+              }`}
+            >
+              {m === 'bkash' ? 'bKash' : m}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Transactions List */}
-      <div className="divide-y divide-zinc-100 overflow-y-auto max-h-[580px] flex-1">
+      {/* Ledger Rows */}
+      <div className="divide-y divide-[#ECEFE9] dark:divide-[#1B2823] overflow-y-auto max-h-[600px] flex-1">
         {filteredList.length === 0 ? (
-          <div className="py-14 text-center text-zinc-400 text-xs font-medium space-y-2">
-            <div>No sales or transaction records match the selected date or search filter.</div>
-            <div className="text-[11px] text-zinc-400">
-              কোনো রেকর্ড পাওয়া যায়নি। অন্য কোনো তারিখ বাছুন অথবা "Show All Dates" বাটনে ক্লিক করুন।
-            </div>
+          <div className="py-16 px-6 text-center space-y-2">
+            <p className="text-sm font-semibold text-[#24342E] dark:text-[#D9E4DE]">
+              No matching records found
+            </p>
+            <p className="text-xs text-[#6A7B73] dark:text-[#7A9086]">
+              কোনো রেকর্ড পাওয়া যায়নি। অন্য তারিখ বাছুন অথবা সব রেকর্ড দেখুন।
+            </p>
             <button
               type="button"
               onClick={() => {
@@ -702,130 +586,110 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({
                 setFilterType('all');
                 setFilterPayment('all');
               }}
-              className="mt-2 px-3 py-1.5 rounded-lg bg-zinc-900 text-white font-bold text-xs hover:bg-zinc-800 transition-colors"
+              className="mt-3 px-4 py-2 rounded-lg bg-[#0F3D34] hover:bg-[#155E4E] text-[#F4F5F2] dark:bg-[#14B8A6] dark:text-[#081210] font-semibold text-xs transition-colors"
             >
-              View All Records (সব রেকর্ড দেখুন)
+              View All Records
             </button>
           </div>
         ) : (
           filteredList.map((tx) => {
             const isSale = tx.type === 'sale';
-            const displayCustName = tx.customer_name?.trim() ? tx.customer_name.trim() : 'Unknown';
-
-            // 12-Hour Grace Period Check
+            const displayCustName = tx.customer_name?.trim() ? tx.customer_name.trim() : 'Walk-in';
             const ageMs = Date.now() - new Date(tx.created_at).getTime();
             const isDeletable = ageMs <= TWELVE_HOURS_MS;
             const hoursRemaining = Math.max(0, Math.floor((TWELVE_HOURS_MS - ageMs) / (60 * 60 * 1000)));
             const minsRemaining = Math.max(0, Math.floor(((TWELVE_HOURS_MS - ageMs) % (60 * 60 * 1000)) / (60 * 1000)));
-
             const isConfirming = confirmDeleteId === tx.id;
 
             return (
               <div
                 key={tx.id}
-                className="p-3.5 sm:px-5 hover:bg-zinc-50/80 transition-colors flex items-center justify-between gap-3 group"
+                className="px-5 py-3.5 hover:bg-[#F8F9F7] dark:hover:bg-[#15201C] transition-colors flex items-center justify-between gap-4"
               >
-                {/* Left: Indicator, Category, Details */}
                 <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className={`mt-0.5 p-2 rounded-xl flex-shrink-0 ${
+                    className={`mt-0.5 p-1.5 rounded-lg flex-shrink-0 ${
                       isSale
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        ? 'text-[#0E7A5F] bg-[#E8F4EF] dark:text-[#34D399] dark:bg-[#102E25]'
+                        : 'text-[#C0392B] bg-[#FDECEC] dark:text-[#F87171] dark:bg-[#331818]'
                     }`}
                   >
-                    {isSale ? (
-                      <ArrowUpRight className="w-4 h-4" />
-                    ) : (
-                      <ArrowDownRight className="w-4 h-4" />
-                    )}
+                    {isSale ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                   </div>
 
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-xs text-zinc-900 truncate">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-semibold text-[13px] text-[#14201C] dark:text-[#EDF4F0] truncate">
                         {tx.category}
                       </span>
-
-                      {/* Explicit Date & Time Display */}
-                      <span className="text-[11px] text-zinc-500 font-mono flex items-center gap-1 bg-zinc-100/80 px-1.5 py-0.5 rounded border border-zinc-200/60">
-                        <Calendar className="w-3 h-3 text-zinc-400" />
-                        {formatItemDateTime(tx.created_at)}
-                      </span>
-
+                      <span aria-hidden="true" className="text-[#B8C1B8] dark:text-[#3A4F46]">·</span>
                       {renderPaymentBadge(tx.payment_method)}
-
-                      {/* Locked or Deletable Status Badge */}
-                      {!isDeletable ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-500 border border-zinc-200">
-                          <Lock className="w-2.5 h-2.5" /> Permanent
-                        </span>
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-200"
-                          title={`Can be deleted for next ${hoursRemaining}h ${minsRemaining}m`}
-                        >
-                          <Clock className="w-2.5 h-2.5" /> {hoursRemaining}h {minsRemaining}m left
-                        </span>
-                      )}
                     </div>
 
                     {tx.description && tx.description !== tx.category && (
-                      <p className="text-xs text-zinc-600 truncate mt-0.5 font-medium">
+                      <p className="text-xs text-[#4A5952] dark:text-[#9BB0A6] truncate mt-0.5">
                         {tx.description}
                       </p>
                     )}
 
-                    <p className="text-[11px] text-zinc-500 truncate mt-0.5 font-medium">
-                      Customer: <span className="text-zinc-800 font-semibold">{displayCustName}</span>
-                      {tx.customer_phone ? ` (${tx.customer_phone})` : ''}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[11px] text-[#6A7B73] dark:text-[#7A9086]">
+                      <span className="font-mono tabular-nums">{formatItemDateTime(tx.created_at)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {displayCustName}
+                        {tx.customer_phone ? ` (${tx.customer_phone})` : ''}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      {!isDeletable ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Lock className="w-2.5 h-2.5" /> Locked
+                        </span>
+                      ) : (
+                        <span className="text-[#B45309] dark:text-[#FBBF24] inline-flex items-center gap-1">
+                          <Clock className="w-2.5 h-2.5" /> {hoursRemaining}h {minsRemaining}m left
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {/* Right: Amount, Memo & Interactive Delete Confirmation */}
-                <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-                  <div className="text-right">
-                    <div
-                      className={`font-mono text-sm sm:text-base font-extrabold ${
-                        isSale ? 'text-zinc-950' : 'text-rose-600'
-                      }`}
-                    >
-                      {isSale ? '+' : '-'}৳{Number(tx.amount).toLocaleString('en-IN')}
-                    </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <div
+                    className={`font-mono tabular-nums text-sm sm:text-[15px] font-bold ${
+                      isSale ? 'text-[#0E7A5F] dark:text-[#34D399]' : 'text-[#C0392B] dark:text-[#F87171]'
+                    }`}
+                  >
+                    {isSale ? '+' : '-'}৳{Number(tx.amount).toLocaleString('en-IN')}
                   </div>
 
-                  {/* Attached Digital Receipt Link */}
                   {tx.receipt_url && (
                     <button
                       type="button"
                       onClick={() =>
                         onViewReceipt ? onViewReceipt(tx.receipt_url!) : window.open(tx.receipt_url, '_blank')
                       }
-                      title="View Digital Cash Memo"
-                      className="p-1.5 rounded-lg text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 border border-indigo-200 transition-colors"
+                      title="View Receipt"
+                      className="p-1.5 rounded-lg text-[#0F3D34] dark:text-[#2DD4BF] hover:bg-[#E7EBE3] dark:hover:bg-[#1F2D28] transition-colors"
                     >
                       <FileText className="w-4 h-4" />
                     </button>
                   )}
 
-                  {/* Delete Button (Allowed within 12h, Locked after 12h) - Inline Confirmation */}
                   {isDeletable ? (
                     isConfirming ? (
-                      <div className="flex items-center gap-1 bg-rose-50 border border-rose-200 p-1 rounded-xl animate-in fade-in">
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => executeDelete(tx)}
                           disabled={deletingId === tx.id}
-                          className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition-colors"
+                          className="px-2.5 py-1 rounded-md bg-[#C0392B] text-white text-[11px] font-semibold"
                         >
-                          {deletingId === tx.id ? 'Deleting...' : 'Confirm'}
+                          {deletingId === tx.id ? '...' : 'Confirm'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200 transition-colors"
-                          title="Cancel"
+                          className="p-1 rounded-md text-[#6A7B73] hover:bg-[#E7EBE3] dark:hover:bg-[#1F2D28]"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -837,18 +701,15 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({
                           setDeleteError(null);
                           setConfirmDeleteId(tx.id);
                         }}
-                        title={`Delete entry (${hoursRemaining}h ${minsRemaining}m remaining to delete)`}
-                        className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                        title={`Delete (${hoursRemaining}h ${minsRemaining}m remaining)`}
+                        className="p-1.5 rounded-lg text-[#7A8A82] hover:text-[#C0392B] hover:bg-[#FEF2F2] dark:hover:text-[#F87171] dark:hover:bg-[#3A1616] transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )
                   ) : (
-                    <span
-                      title="Cannot delete: Permanently locked after 12 hours"
-                      className="p-1.5 rounded-lg text-zinc-300 cursor-not-allowed"
-                    >
-                      <Lock className="w-4 h-4" />
+                    <span className="p-1.5 text-[#C1C9C1] dark:text-[#33463E]" title="Locked after 12 hours">
+                      <Lock className="w-3.5 h-3.5" />
                     </span>
                   )}
                 </div>
@@ -857,6 +718,6 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({
           })
         )}
       </div>
-    </div>
+    </section>
   );
 };

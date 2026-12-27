@@ -1,10 +1,9 @@
 /**
  * Online Sheba - Daily Sales, Expense, Accounts Management & MFS Agent Ledger
- * Multi-Tenant Protected Architecture with User Authentication, bKash/Nagad Agent Point & Excel Export
+ * Forest Pine & Obsidian Dual-Theme Edition
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Store, Smartphone } from 'lucide-react';
 import { Header } from './components/Header';
 import { FinancialDashboard } from './components/FinancialDashboard';
 import { QuickBilling } from './components/QuickBilling';
@@ -46,6 +45,13 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<AppTab>('shop');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('online_sheba_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
 
   // Shop Sales & Accounts States
   const [categories, setCategories] = useState<Category[]>([]);
@@ -75,6 +81,25 @@ export default function App() {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState<boolean>(false);
   const [viewingReceiptUrl, setViewingReceiptUrl] = useState<string | null>(null);
 
+  // Apply light/dark theme class to document root
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem('online_sheba_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
   // Check initial user authentication session
   useEffect(() => {
     getCurrentUser()
@@ -86,13 +111,12 @@ export default function App() {
       });
   }, []);
 
-  // Load current user's isolated data (both shop sales and agent accounts)
+  // Load current user's isolated data
   const loadUserData = useCallback(async (userId: string) => {
     if (!userId) return;
     setIsLoading(true);
     try {
-      // Background two-way auto-sync ensuring server & local storage are unified
-      await syncAllDataToSupabase(userId).catch(console.warn);
+      await syncAllDataToSupabase(userId).catch(() => {});
 
       const [cats, txs, wallets, agentTxs] = await Promise.all([
         fetchCategories(userId),
@@ -114,8 +138,6 @@ export default function App() {
   useEffect(() => {
     if (currentUser?.id) {
       loadUserData(currentUser.id);
-
-      // Silent background sync every 45 seconds to keep data unified across tabs
       const timer = setInterval(() => {
         syncAllDataToSupabase(currentUser.id).catch(() => {});
       }, 45000);
@@ -183,14 +205,13 @@ export default function App() {
     return created;
   };
 
-  // Agent Transaction Actions (bKash & Nagad)
+  // Agent Transaction Actions
   const handleAddAgentTransaction = async (
     agentTx: Omit<AgentTransaction, 'id' | 'created_at' | 'user_id'>
   ) => {
     if (!currentUser) throw new Error('You must be logged in.');
     const created = await addAgentTransaction(currentUser.id, agentTx);
     setAgentTransactions((prev) => [created, ...prev]);
-    // Refresh wallets to get updated float balances
     const updatedWallets = await fetchAgentWallets(currentUser.id);
     setAgentWallets(updatedWallets);
     return created;
@@ -200,7 +221,6 @@ export default function App() {
     if (!currentUser) return;
     await deleteAgentTransaction(currentUser.id, id);
     setAgentTransactions((prev) => prev.filter((at) => at.id !== id));
-    // Refresh wallets to reflect reverted balance
     const updatedWallets = await fetchAgentWallets(currentUser.id);
     setAgentWallets(updatedWallets);
   };
@@ -213,75 +233,69 @@ export default function App() {
   };
 
   const currentShopName = currentUser?.shop_name || 'Online Sheba';
+  const todayFormatted = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
 
   if (isAuthChecking) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center">
+      <div className="min-h-screen bg-[#F4F5F2] dark:bg-[#0B1210] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-zinc-900 text-white flex items-center justify-center font-bold animate-pulse">
+          <div className="w-10 h-10 rounded-lg bg-[#0F3D34] text-[#F4F5F2] dark:bg-[#14B8A6] dark:text-[#081210] flex items-center justify-center font-bold text-sm">
             OS
           </div>
-          <span className="text-xs text-zinc-500 font-semibold">Loading Accounts Center...</span>
+          <span className="text-xs text-[#5A6A63] dark:text-[#8CA097] font-medium">
+            Loading accounts...
+          </span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans text-zinc-900 selection:bg-indigo-100">
-      {/* 1. Header with Current User & Shop Details + Tab Switcher */}
+    <div className="min-h-screen bg-[#F4F5F2] text-[#14201C] dark:bg-[#0B1210] dark:text-[#E8EFEA] flex flex-col selection:bg-[#0F3D34]/15 dark:selection:bg-[#2DD4BF]/25 transition-colors">
+      {/* Unified Single-Row Top Bar */}
       <Header
         currentUser={currentUser}
         isLoading={isLoading}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         agentCount={agentTransactions.length}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onRefresh={() => currentUser && loadUserData(currentUser.id)}
         onOpenCategories={() => setIsCategoryModalOpen(true)}
         onOpenReceiptModal={() => setIsReceiptModalOpen(true)}
         onSignOut={handleSignOut}
       />
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Main Section Navigation Switcher (Shop Accounts vs bKash/Nagad Agent) */}
-        <div className="flex items-center justify-between border-b border-zinc-200/90 pb-3">
-          <div className="flex items-center gap-2 bg-zinc-200/70 p-1.5 rounded-2xl w-full sm:w-auto">
-            <button
-              onClick={() => setActiveTab('shop')}
-              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
-                activeTab === 'shop'
-                  ? 'bg-white text-zinc-900 shadow-xs border border-zinc-200/80 ring-1 ring-zinc-900/5'
-                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-white/50'
-              }`}
-            >
-              <Store className="w-4 h-4 text-indigo-600" />
-              <span>দোকান বিক্রয় ও সাধারণ হিসাব (Shop Sales)</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('agent')}
-              className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all ${
-                activeTab === 'agent'
-                  ? 'bg-zinc-900 text-white shadow-xs ring-1 ring-zinc-900'
-                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-white/50'
-              }`}
-            >
-              <Smartphone className="w-4 h-4 text-pink-400" />
-              <span>বিকাশ ও নগদ এজেন্ট খাতা (bKash & Nagad Agent)</span>
-              {agentTransactions.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e2136e] text-white">
-                  {agentTransactions.length}
-                </span>
-              )}
-            </button>
+      {/* Main Content Workspace */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+        {/* Quiet Editorial Section Intro */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-[#E2E5DE] dark:border-[#1F2D28] pb-4">
+          <div>
+            <p className="text-xs font-medium text-[#5A6A63] dark:text-[#8CA097]">
+              {todayFormatted}
+            </p>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#14201C] dark:text-[#EDF4F0] mt-0.5">
+              {activeTab === 'shop'
+                ? 'দোকান বিক্রয় ও সাধারণ হিসাব'
+                : 'বিকাশ ও নগদ এজেন্ট খাতা'}
+            </h1>
           </div>
+          <p className="text-xs text-[#5A6A63] dark:text-[#8CA097]">
+            {activeTab === 'shop'
+              ? 'Daily sales, expenses & cash flow'
+              : 'MFS float balance, cash-in/out & commission'}
+          </p>
         </div>
 
-        {/* 2. SECTION 1: SHOP POS & GENERAL ACCOUNTS */}
+        {/* Section 1: Shop POS & General Accounts */}
         {activeTab === 'shop' && (
-          <div className="space-y-6 animate-in fade-in duration-150">
-            {/* Financial Dashboard */}
+          <div className="space-y-8">
             <FinancialDashboard
               transactions={transactions}
               selectedDateFilter={selectedDateFilter}
@@ -294,9 +308,7 @@ export default function App() {
               onCustomEndDateChange={setCustomEndDate}
             />
 
-            {/* Operational Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column (5 cols): Quick Billing Counter & Daily Expense Tracker */}
               <div className="lg:col-span-5 space-y-6">
                 <QuickBilling
                   categories={categories}
@@ -310,7 +322,6 @@ export default function App() {
                 />
               </div>
 
-              {/* Right Column (7 cols): Transaction Ledger */}
               <div className="lg:col-span-7">
                 <TransactionHistory
                   transactions={transactions}
@@ -332,49 +343,42 @@ export default function App() {
           </div>
         )}
 
-        {/* 3. SECTION 2: BKASH & NAGAD AGENT POINT LEDGER */}
+        {/* Section 2: MFS Agent Point Ledger */}
         {activeTab === 'agent' && (
-          <div className="animate-in fade-in duration-150">
-            <AgentSection
-              userId={currentUser?.id || ''}
-              shopName={currentShopName}
-              wallets={agentWallets}
-              transactions={agentTransactions}
-              isLoading={isLoading}
-              onAddTransaction={handleAddAgentTransaction}
-              onDeleteTransaction={handleDeleteAgentTransaction}
-              onUpdateWallet={handleUpdateAgentWallet}
-              onRefresh={() => currentUser && loadUserData(currentUser.id)}
-            />
-          </div>
+          <AgentSection
+            userId={currentUser?.id || ''}
+            shopName={currentShopName}
+            wallets={agentWallets}
+            transactions={agentTransactions}
+            isLoading={isLoading}
+            onAddTransaction={handleAddAgentTransaction}
+            onDeleteTransaction={handleDeleteAgentTransaction}
+            onUpdateWallet={handleUpdateAgentWallet}
+            onRefresh={() => currentUser && loadUserData(currentUser.id)}
+          />
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-zinc-200 bg-white py-4 text-xs text-zinc-500 no-print mt-auto">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <p className="font-medium">
-            © {new Date().getFullYear()} <span className="font-bold text-zinc-800">{currentShopName}</span> — Accounts & MFS Agent Point
+      {/* Quiet Editorial Footer */}
+      <footer className="border-t border-[#E2E5DE] bg-white dark:border-[#1F2D28] dark:bg-[#0E1614] py-4 text-xs text-[#5A6A63] dark:text-[#7E948A] no-print mt-auto transition-colors">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <p>
+            © {new Date().getFullYear()} <span className="font-semibold text-[#14201C] dark:text-[#EDF4F0]">{currentShopName}</span>
           </p>
-          <div className="flex items-center gap-2 text-zinc-400">
-            <span className="font-semibold text-emerald-700">Cash</span>
-            <span>•</span>
-            <span className="font-semibold text-[#e2136e]">bKash Agent</span>
-            <span>•</span>
-            <span className="font-semibold text-[#ea580c]">Nagad Agent</span>
-            <span>•</span>
-            <span className="text-zinc-500 font-medium">Auto Cloud Sync</span>
+          <div className="flex items-center gap-2">
+            <span>Cash</span>
+            <span aria-hidden="true">·</span>
+            <span>bKash</span>
+            <span aria-hidden="true">·</span>
+            <span>Nagad</span>
+            <span aria-hidden="true">·</span>
+            <span>Daily Ledger</span>
           </div>
         </div>
       </footer>
 
-      {/* Authentication Modal Gate (Shown when not logged in) */}
-      <AuthModal
-        isOpen={!currentUser}
-        onSuccess={handleAuthSuccess}
-      />
+      <AuthModal isOpen={!currentUser} onSuccess={handleAuthSuccess} />
 
-      {/* Categories Management Modal */}
       <CategoryModal
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
@@ -385,7 +389,6 @@ export default function App() {
         isLoading={isLoading}
       />
 
-      {/* Cash Memo & Digital Receipt Modal (With Thermal & A4 Print Formats) */}
       <ReceiptModal
         isOpen={isReceiptModalOpen}
         onClose={() => setIsReceiptModalOpen(false)}
@@ -394,7 +397,6 @@ export default function App() {
         onSaveReceiptTransaction={handleSaveReceiptTransaction}
       />
 
-      {/* Receipt Viewer Modal */}
       <ReceiptViewerModal
         receiptUrl={viewingReceiptUrl}
         onClose={() => setViewingReceiptUrl(null)}

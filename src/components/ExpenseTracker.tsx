@@ -38,7 +38,7 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
     try {
       await onAddExpense({
         type: 'expense',
-        category: category,
+        category,
         description: description.trim() || category,
         amount: numAmount,
         payment_method: paymentMethod,
@@ -54,44 +54,39 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-zinc-200/90 p-5 sm:p-6 shadow-xs hover:border-zinc-300 transition-colors">
-      {/* Top Header */}
-      <div className="flex items-center justify-between pb-3.5 border-b border-zinc-100 mb-4">
+    <section className="bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] p-5 sm:p-6">
+      <div className="flex items-start justify-between pb-4 border-b border-[#ECEFE9] dark:border-[#1B2823] mb-5">
         <div>
-          <h3 className="text-sm font-bold text-zinc-900 tracking-tight flex items-center gap-2">
-            <span>Daily Expense Tracker</span>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-              Shop Expenses
-            </span>
+          <h3 className="text-sm font-bold text-[#14201C] dark:text-[#EDF4F0]">
+            Daily Expense Tracker
           </h3>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Log overheads, utilities, paper, ink, and daily maintenance costs
+          <p className="text-xs text-[#5A6A63] dark:text-[#8CA097] mt-0.5">
+            Log paper, ink, utilities, rent, and maintenance costs
           </p>
         </div>
 
         {showSuccessBadge && (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-800 bg-rose-100 border border-rose-300 px-3 py-1 rounded-full animate-fade-in shadow-2xs">
-            <Check className="w-3.5 h-3.5" /> Expense Saved!
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#C0392B] dark:text-[#F87171]">
+            <Check className="w-3.5 h-3.5" /> Saved
           </span>
         )}
       </div>
 
       {errorMessage && (
-        <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+        <div className="mb-4 p-3 rounded-lg bg-[#FEF2F2] dark:bg-[#3A1616] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] text-xs font-medium">
           {errorMessage}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Category Dropdown */}
         <div>
-          <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
-            Expense Category:
+          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-1.5">
+            Expense Category
           </label>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-semibold text-zinc-800 focus:outline-none focus:border-zinc-900"
+            className="w-full px-3 py-2.5 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs font-semibold text-[#14201C] dark:text-[#EDF4F0] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
           >
             {commonExpenseCategories.map((c) => (
               <option key={c} value={c}>
@@ -101,29 +96,27 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
           </select>
         </div>
 
-        {/* Description Input */}
         <div>
-          <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
-            Description:
+          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-1.5">
+            Description
           </label>
           <input
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="e.g. 2 Reams A4 Double A Paper"
-            className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+            className="w-full px-3 py-2 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xs text-[#14201C] dark:text-[#EDF4F0] placeholder:text-[#7A8A82] dark:placeholder:text-[#556B61] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
           />
         </div>
 
-        {/* Amount Input */}
         <div>
-          <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
-            Amount (৳):
+          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-1.5">
+            Amount (৳)
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400 font-mono font-bold text-xl">
+            <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#6A7B73] dark:text-[#7A9086] font-mono font-semibold text-lg">
               ৳
-            </div>
+            </span>
             <input
               type="number"
               step="any"
@@ -132,71 +125,66 @@ export const ExpenseTracker: React.FC<ExpenseTrackerProps> = ({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
-              className="w-full pl-9 pr-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-xl font-mono font-bold text-zinc-900 placeholder:text-zinc-300 focus:outline-none focus:border-zinc-900 transition-colors"
+              className="w-full pl-9 pr-4 py-2.5 bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg text-xl font-mono tabular-nums font-bold text-[#14201C] dark:text-[#EDF4F0] placeholder:text-[#9BA8A1] dark:placeholder:text-[#42554D] focus:outline-none focus:border-[#0F3D34] dark:focus:border-[#2DD4BF]"
             />
           </div>
         </div>
 
-        {/* Payment Method - Separated Cash, bKash, and Nagad */}
         <div>
-          <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-2">
-            Paid Via:
+          <label className="block text-xs font-semibold text-[#3C4D46] dark:text-[#A9BCB3] mb-2">
+            Paid Via
           </label>
           <div className="grid grid-cols-3 gap-2">
-            {/* Cash */}
             <button
               type="button"
               onClick={() => setPaymentMethod('cash')}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                 paymentMethod === 'cash'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                  : 'bg-white text-emerald-800 border-zinc-200 hover:bg-emerald-50/50'
+                  ? 'bg-[#0E7A5F] text-white border-[#0E7A5F]'
+                  : 'bg-[#F4F5F2] text-[#0E7A5F] border-[#E2E5DE] hover:border-[#0E7A5F]/50 dark:bg-[#0E1614] dark:text-[#34D399] dark:border-[#1F2D28]'
               }`}
             >
               <Banknote className="w-4 h-4" />
               <span>Cash</span>
             </button>
 
-            {/* bKash */}
             <button
               type="button"
               onClick={() => setPaymentMethod('bkash')}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                 paymentMethod === 'bkash'
-                  ? 'bg-[#e2136e] text-white border-[#e2136e] shadow-sm'
-                  : 'bg-white text-[#e2136e] border-zinc-200 hover:bg-pink-50/50'
+                  ? 'bg-[#D12053] text-white border-[#D12053]'
+                  : 'bg-[#F4F5F2] text-[#D12053] border-[#E2E5DE] hover:border-[#D12053]/50 dark:bg-[#0E1614] dark:text-[#F472B6] dark:border-[#1F2D28]'
               }`}
             >
-              <span className="font-extrabold text-[13px]">৳</span>
+              <span className="font-mono font-bold">৳</span>
               <span>bKash</span>
             </button>
 
-            {/* Nagad */}
             <button
               type="button"
               onClick={() => setPaymentMethod('nagad')}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border text-xs font-semibold transition-colors ${
                 paymentMethod === 'nagad'
-                  ? 'bg-[#ea580c] text-white border-[#ea580c] shadow-sm'
-                  : 'bg-white text-[#ea580c] border-zinc-200 hover:bg-orange-50/50'
+                  ? 'bg-[#E05212] text-white border-[#E05212]'
+                  : 'bg-[#F4F5F2] text-[#E05212] border-[#E2E5DE] hover:border-[#E05212]/50 dark:bg-[#0E1614] dark:text-[#FB923C] dark:border-[#1F2D28]'
               }`}
             >
-              <span className="font-extrabold text-[13px]">৳</span>
+              <span className="font-mono font-bold">৳</span>
               <span>Nagad</span>
             </button>
           </div>
         </div>
 
-        {/* Submit Button */}
         <button
           type="submit"
           disabled={isLoading || !amount || Number(amount) <= 0}
-          className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white text-xs font-bold transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#C0392B] hover:bg-[#A93226] text-white text-sm font-bold transition-colors disabled:opacity-45"
         >
           <ArrowDownRight className="w-4 h-4" />
           <span>Add Expense {amount ? `(৳${amount})` : ''}</span>
         </button>
       </form>
-    </div>
+    </section>
   );
 };

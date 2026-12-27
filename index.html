@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bn" class="h-full bg-[#f8f9fa] antialiased">
+<html lang="bn" class="h-full antialiased">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,12 +11,21 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('online_sheba_theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="h-full text-zinc-900 bg-[#f8f9fa]">
+  <body class="h-full bg-[#F4F5F2] text-[#14201C] dark:bg-[#0B1210] dark:text-[#E8EFEA] transition-colors duration-200">
     <div id="root" class="min-h-full"></div>
     <div id="print-mount-container"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

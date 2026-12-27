@@ -156,6 +156,8 @@ function readDB(): LocalDB {
     if (!parsed.agent_transactions) parsed.agent_transactions = [];
     if (!parsed.categories || parsed.categories.length === 0) parsed.categories = defaultCategories;
     if (!parsed.transactions) parsed.transactions = [];
+    parsed.categories = deduplicateCategories(parsed.categories);
+    parsed.agent_wallets = deduplicateWallets(parsed.agent_wallets);
     return parsed;
   } catch (err) {
     console.error('Error reading local db:', err);
@@ -296,7 +298,111 @@ interface ServerSchemaCapabilities {
 
 let cachedCaps: ServerSchemaCapabilities | null = null;
 
-async function detectServerSchemaCapabilities(client: SupabaseClient): Promise<ServerSchemaCapabilities> {
+// ---------------- CLOUD REACHABILITY CIRCUIT BREAKER ----------------
+const CLOUD_RETRY_BACKOFF_MS = 5 * 60 * 1000; // 5 minutes
+let cloudReachable: boolean | null = null;
+let cloudBackoffUntil = 0;
+let lastCloudError: string | undefined;
+let hasLoggedOfflineNotice = false;
+
+function extractErrorMessage(err: any): string {
+  if (!err) return 'Unknown error';
+  if (typeof err === 'string') return err;
+  return String(err.message || err.details || err.error || err);
+}
+
+function isNetworkError(err: any): boolean {
+  const msg = extractErrorMessage(err).toLowerCase();
+  const causeMsg = String(err?.cause?.message || err?.details || '').toLowerCase();
+  const combined = `${msg} ${causeMsg}`;
+  return (
+    combined.includes('fetch failed') ||
+    combined.includes('enotfound') ||
+    combined.includes('econnrefused') ||
+    combined.includes('etimedout') ||
+    combined.includes('econnreset') ||
+    combined.includes('no such host') ||
+    combined.includes('und_err') ||
+    combined.includes('proxy response') ||
+    combined.includes('network') ||
+    combined.includes('request was cancelled') ||
+    combined.includes('aborted')
+  );
+}
+
+function canAttemptCloudSync(): boolean {
+  if (!getSupabase()) return false;
+  if (Date.now() < cloudBackoffUntil) return false;
+  return true;
+}
+
+function markCloudOffline(err: any) {
+  const msg = extractErrorMessage(err);
+  cloudReachable = false;
+  lastCloudError = msg;
+  cloudBackoffUntil = Date.now() + CLOUD_RETRY_BACKOFF_MS;
+  cachedCaps = null;
+
+  if (!hasLoggedOfflineNotice) {
+    hasLoggedOfflineNotice = true;
+    console.log(
+      'Supabase cloud endpoint is currently unreachable. Running on local backend DB and automatic backups; will retry cloud sync periodically.'
+    );
+  }
+}
+
+function markCloudOnline() {
+  if (cloudReachable === false) {
+    console.log('Supabase cloud connection restored. Resuming automatic sync.');
+  }
+  cloudReachable = true;
+  lastCloudError = undefined;
+  cloudBackoffUntil = 0;
+  hasLoggedOfflineNotice = false;
+}
+
+function deduplicateCategories(categories: CategoryModel[]): CategoryModel[] {
+  const byName = new Map<string, CategoryModel>();
+  for (const c of categories) {
+    const cleanName = (c?.name || '').trim();
+    if (!cleanName) continue;
+    const key = cleanName.toLowerCase();
+    const existing = byName.get(key);
+    if (!existing) {
+      byName.set(key, { ...c, name: cleanName });
+    } else {
+      // Prefer real UUID ids over placeholder "cat-..." ids
+      const existingIsPlaceholder = !existing.id || existing.id.startsWith('cat-');
+      const currentIsPlaceholder = !c.id || c.id.startsWith('cat-');
+      if (existingIsPlaceholder && !currentIsPlaceholder) {
+        byName.set(key, { ...c, name: cleanName });
+      }
+    }
+  }
+  return Array.from(byName.values());
+}
+
+function deduplicateWallets(wallets: AgentWalletModel[]): AgentWalletModel[] {
+  const byProvider = new Map<string, AgentWalletModel>();
+  for (const w of wallets) {
+    if (!w?.provider) continue;
+    const existing = byProvider.get(w.provider);
+    if (!existing) {
+      byProvider.set(w.provider, w);
+    } else {
+      const existingTime = new Date(existing.updated_at || 0).getTime();
+      const currentTime = new Date(w.updated_at || 0).getTime();
+      if (currentTime > existingTime) {
+        byProvider.set(w.provider, w);
+      }
+    }
+  }
+  return Array.from(byProvider.values());
+}
+
+async function detectServerSchemaCapabilities(
+  client: SupabaseClient
+): Promise<ServerSchemaCapabilities | null> {
   if (cachedCaps) return cachedCaps;
 
   const caps: ServerSchemaCapabilities = {
@@ -306,31 +412,77 @@ async function detectServerSchemaCapabilities(client: SupabaseClient): Promise<S
     hasAgentTransactionsTable: false,
   };
 
+  // Single lightweight probe first to confirm cloud host is reachable
+  try {
+    const { error: probeErr } = await client.from('categories').select('id').limit(1);
+    if (probeErr && isNetworkError(probeErr)) {
+      markCloudOffline(probeErr);
+      return null;
+    }
+  } catch (err) {
+    markCloudOffline(err);
+    return null;
+  }
+
+  markCloudOnline();
+
   try {
     const { error: txErr } = await client.from('transactions').select('user_id').limit(1);
-    caps.transactionsHasUserId = !txErr || (txErr.code !== '42703' && !txErr.message?.includes('user_id'));
-  } catch {
+    if (txErr && isNetworkError(txErr)) {
+      markCloudOffline(txErr);
+      return null;
+    }
+    caps.transactionsHasUserId = !txErr;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      markCloudOffline(err);
+      return null;
+    }
     caps.transactionsHasUserId = false;
   }
 
   try {
     const { error: catErr } = await client.from('categories').select('user_id').limit(1);
-    caps.categoriesHasUserId = !catErr || (catErr.code !== '42703' && !catErr.message?.includes('user_id'));
-  } catch {
+    if (catErr && isNetworkError(catErr)) {
+      markCloudOffline(catErr);
+      return null;
+    }
+    caps.categoriesHasUserId = !catErr;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      markCloudOffline(err);
+      return null;
+    }
     caps.categoriesHasUserId = false;
   }
 
   try {
     const { error: wErr } = await client.from('agent_wallets').select('id').limit(1);
-    caps.hasAgentWalletsTable = !wErr || (wErr.code !== 'PGRST205' && wErr.code !== '42P01' && !wErr.message?.includes('not find'));
-  } catch {
+    if (wErr && isNetworkError(wErr)) {
+      markCloudOffline(wErr);
+      return null;
+    }
+    caps.hasAgentWalletsTable = !wErr;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      markCloudOffline(err);
+      return null;
+    }
     caps.hasAgentWalletsTable = false;
   }
 
   try {
     const { error: atErr } = await client.from('agent_transactions').select('id').limit(1);
-    caps.hasAgentTransactionsTable = !atErr || (atErr.code !== 'PGRST205' && atErr.code !== '42P01' && !atErr.message?.includes('not find'));
-  } catch {
+    if (atErr && isNetworkError(atErr)) {
+      markCloudOffline(atErr);
+      return null;
+    }
+    caps.hasAgentTransactionsTable = !atErr;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      markCloudOffline(err);
+      return null;
+    }
     caps.hasAgentTransactionsTable = false;
   }
 
@@ -356,26 +508,68 @@ async function syncBackendDataWithSupabase(): Promise<{
     return { success: false, message: 'Supabase credentials not configured in backend', syncedCount: 0 };
   }
 
+  if (!canAttemptCloudSync()) {
+    return {
+      success: false,
+      message: 'Cloud database is currently unreachable. Data is safely backed up locally.',
+      syncedCount: 0,
+    };
+  }
+
   isSyncInProgress = true;
   try {
     const caps = await detectServerSchemaCapabilities(sb);
     const db = readDB();
+    db.categories = deduplicateCategories(db.categories);
+    db.agent_wallets = deduplicateWallets(db.agent_wallets);
+
+    if (!caps) {
+      db.sync_meta = {
+        last_sync: new Date().toISOString(),
+        status: 'local_backup',
+        cloud_synced_count: 0,
+        error: lastCloudError,
+      };
+      writeDB(db);
+      return {
+        success: false,
+        message: 'Supabase cloud unreachable; data saved in local backend backup.',
+        syncedCount: 0,
+      };
+    }
+
     let totalSynced = 0;
 
-    // 1. Sync Categories to Supabase
+    // 1. Sync Categories to Supabase (Deduplicate by name to satisfy unique constraint)
     if (db.categories.length > 0) {
       const catRows = db.categories.map((c) => {
         const row: any = {
-          id: toValidUUID(c.id),
-          name: c.name,
+          name: c.name.trim(),
           created_at: c.created_at || new Date().toISOString(),
         };
+        const validId = toValidUUID(c.id);
+        if (validId) row.id = validId;
         if (caps.categoriesHasUserId && c.user_id) row.user_id = c.user_id;
         return row;
       });
-      const { error: catErr } = await sb.from('categories').upsert(catRows, { onConflict: 'id' });
+
+      const { error: catErr } = await sb.from('categories').upsert(catRows, { onConflict: 'name' });
       if (!catErr) {
         totalSynced += catRows.length;
+      } else if (isNetworkError(catErr)) {
+        markCloudOffline(catErr);
+        db.sync_meta = {
+          last_sync: new Date().toISOString(),
+          status: 'local_backup',
+          cloud_synced_count: 0,
+          error: extractErrorMessage(catErr),
+        };
+        writeDB(db);
+        return {
+          success: false,
+          message: 'Supabase cloud unreachable; data saved in local backend backup.',
+          syncedCount: 0,
+        };
       } else {
         console.warn('Backend categories sync notice:', catErr.message);
       }
@@ -402,7 +596,21 @@ async function syncBackendDataWithSupabase(): Promise<{
 
       const { error: txErr } = await sb.from('transactions').upsert(txRows, { onConflict: 'id' });
       if (txErr) {
-        if (txErr.code === 'PGRST204' || txErr.message?.includes('user_id')) {
+        if (isNetworkError(txErr)) {
+          markCloudOffline(txErr);
+          db.sync_meta = {
+            last_sync: new Date().toISOString(),
+            status: 'local_backup',
+            cloud_synced_count: totalSynced,
+            error: extractErrorMessage(txErr),
+          };
+          writeDB(db);
+          return {
+            success: false,
+            message: 'Supabase cloud unreachable; data saved in local backend backup.',
+            syncedCount: totalSynced,
+          };
+        } else if (txErr.code === 'PGRST204' || txErr.message?.includes('user_id')) {
           caps.transactionsHasUserId = false;
           const retryRows = txRows.map((r) => {
             const { user_id, ...rest } = r;
@@ -432,6 +640,7 @@ async function syncBackendDataWithSupabase(): Promise<{
       }));
       const { error: wErr } = await sb.from('agent_wallets').upsert(walletRows, { onConflict: 'id' });
       if (!wErr) totalSynced += walletRows.length;
+      else if (isNetworkError(wErr)) markCloudOffline(wErr);
     }
 
     // 4. Sync Agent Transactions to Supabase (if table exists)
@@ -454,72 +663,81 @@ async function syncBackendDataWithSupabase(): Promise<{
       }));
       const { error: atErr } = await sb.from('agent_transactions').upsert(agentTxRows, { onConflict: 'id' });
       if (!atErr) totalSynced += agentTxRows.length;
+      else if (isNetworkError(atErr)) markCloudOffline(atErr);
     }
 
     // 5. Pull remote categories and transactions from Supabase into db.json
-    try {
-      const { data: remoteCats } = await sb.from('categories').select('*').limit(150);
-      if (remoteCats && remoteCats.length > 0) {
-        const catMap = new Map<string, CategoryModel>();
-        for (const c of db.categories) catMap.set(c.id, c);
-        for (const rc of remoteCats) {
-          if (!catMap.has(rc.id)) {
-            catMap.set(rc.id, {
+    if (canAttemptCloudSync()) {
+      try {
+        const { data: remoteCats, error: pullCatErr } = await sb.from('categories').select('*').limit(150);
+        if (pullCatErr && isNetworkError(pullCatErr)) {
+          markCloudOffline(pullCatErr);
+        } else if (remoteCats && remoteCats.length > 0) {
+          db.categories = deduplicateCategories([
+            ...db.categories,
+            ...remoteCats.map((rc: any) => ({
               id: rc.id,
               name: rc.name,
               user_id: rc.user_id,
               created_at: rc.created_at || new Date().toISOString(),
-            });
-          }
+            })),
+          ]);
         }
-        db.categories = Array.from(catMap.values());
+      } catch (pullCatErr) {
+        if (isNetworkError(pullCatErr)) markCloudOffline(pullCatErr);
+        else console.warn('Pull remote categories notice:', pullCatErr);
       }
-    } catch (pullCatErr) {
-      console.warn('Pull remote categories notice:', pullCatErr);
     }
 
-    try {
-      const { data: remoteTxs } = await sb
-        .from('transactions')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(500);
+    if (canAttemptCloudSync()) {
+      try {
+        const { data: remoteTxs, error: pullTxErr } = await sb
+          .from('transactions')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(500);
 
-      if (remoteTxs && remoteTxs.length > 0) {
-        const txMap = new Map<string, TransactionModel>();
-        for (const t of db.transactions) txMap.set(t.id, t);
-        for (const rt of remoteTxs) {
-          txMap.set(rt.id, {
-            id: rt.id,
-            user_id: rt.user_id,
-            type: rt.type,
-            category: rt.category,
-            description: rt.description || rt.category,
-            amount: Number(rt.amount),
-            payment_method: rt.payment_method,
-            customer_name: rt.customer_name,
-            customer_phone: rt.customer_phone,
-            receipt_url: rt.receipt_url,
-            created_at: rt.created_at,
-          });
+        if (pullTxErr && isNetworkError(pullTxErr)) {
+          markCloudOffline(pullTxErr);
+        } else if (remoteTxs && remoteTxs.length > 0) {
+          const txMap = new Map<string, TransactionModel>();
+          for (const t of db.transactions) txMap.set(t.id, t);
+          for (const rt of remoteTxs) {
+            txMap.set(rt.id, {
+              id: rt.id,
+              user_id: rt.user_id,
+              type: rt.type,
+              category: rt.category,
+              description: rt.description || rt.category,
+              amount: Number(rt.amount),
+              payment_method: rt.payment_method,
+              customer_name: rt.customer_name,
+              customer_phone: rt.customer_phone,
+              receipt_url: rt.receipt_url,
+              created_at: rt.created_at,
+            });
+          }
+          db.transactions = Array.from(txMap.values()).sort(
+            (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
         }
-        db.transactions = Array.from(txMap.values()).sort(
-          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
+      } catch (pullErr) {
+        if (isNetworkError(pullErr)) markCloudOffline(pullErr);
+        else console.warn('Pull remote transactions note:', pullErr);
       }
-    } catch (pullErr) {
-      console.warn('Pull remote transactions note:', pullErr);
     }
 
     // 6. Pull remote agent transactions if table exists
-    if (caps.hasAgentTransactionsTable) {
+    if (caps.hasAgentTransactionsTable && canAttemptCloudSync()) {
       try {
-        const { data: remoteAgentTxs } = await sb
+        const { data: remoteAgentTxs, error: pullAtErr } = await sb
           .from('agent_transactions')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(500);
-        if (remoteAgentTxs && remoteAgentTxs.length > 0) {
+        if (pullAtErr && isNetworkError(pullAtErr)) {
+          markCloudOffline(pullAtErr);
+        } else if (remoteAgentTxs && remoteAgentTxs.length > 0) {
           const atMap = new Map<string, AgentTransactionModel>();
           for (const at of db.agent_transactions) atMap.set(at.id, at);
           for (const rat of remoteAgentTxs) {
@@ -545,26 +763,35 @@ async function syncBackendDataWithSupabase(): Promise<{
           );
         }
       } catch (pullAtErr) {
-        console.warn('Pull remote agent transactions note:', pullAtErr);
+        if (isNetworkError(pullAtErr)) markCloudOffline(pullAtErr);
+        else console.warn('Pull remote agent transactions note:', pullAtErr);
       }
     }
 
     // Update metadata and persist snapshot
+    const syncSucceeded = cloudReachable === true;
     db.sync_meta = {
       last_sync: new Date().toISOString(),
-      status: 'success',
+      status: syncSucceeded ? 'success' : 'local_backup',
       cloud_synced_count: totalSynced,
+      ...(syncSucceeded ? {} : { error: lastCloudError }),
     };
     writeDB(db);
     performBackendAutoBackup(db, 'periodic_sync');
 
     return {
-      success: true,
-      message: `Backend auto-sync completed: ${totalSynced} records synced with Supabase.`,
+      success: syncSucceeded,
+      message: syncSucceeded
+        ? `Backend auto-sync completed: ${totalSynced} records synced with Supabase.`
+        : 'Supabase cloud unreachable; data saved in local backend backup.',
       syncedCount: totalSynced,
     };
   } catch (err: any) {
-    console.error('Backend auto-sync error:', err);
+    if (isNetworkError(err)) {
+      markCloudOffline(err);
+    } else {
+      console.error('Backend auto-sync error:', err);
+    }
     return {
       success: false,
       message: err.message || 'Auto-sync error',
@@ -577,12 +804,12 @@ async function syncBackendDataWithSupabase(): Promise<{
 
 // Background interval to ensure continuous auto-sync every 45 seconds
 setInterval(() => {
-  syncBackendDataWithSupabase().catch((e) => console.warn('Periodic background sync note:', e));
+  syncBackendDataWithSupabase().catch(() => {});
 }, 45 * 1000);
 
 // Initial auto-sync shortly after boot
 setTimeout(() => {
-  syncBackendDataWithSupabase().catch((e) => console.warn('Initial boot sync note:', e));
+  syncBackendDataWithSupabase().catch(() => {});
 }, 2000);
 
 // ---------------- BACKEND API REST ENDPOINTS ----------------
@@ -590,15 +817,20 @@ setTimeout(() => {
 // 1. Status & Cloud Sync Health Endpoint
 app.get('/api/status', async (req: Request, res: Response) => {
   const sb = getSupabase();
-  let isConnected = false;
+  let isConnected = Boolean(cloudReachable);
 
-  if (sb) {
+  if (sb && canAttemptCloudSync() && cloudReachable === null) {
     try {
       const { error } = await sb.from('categories').select('id').limit(1);
-      if (!error || error.code === '42P01') {
+      if (error && isNetworkError(error)) {
+        markCloudOffline(error);
+        isConnected = false;
+      } else if (!error || error.code === '42P01') {
+        markCloudOnline();
         isConnected = true;
       }
-    } catch {
+    } catch (err) {
+      markCloudOffline(err);
       isConnected = false;
     }
   }
@@ -612,7 +844,7 @@ app.get('/api/status', async (req: Request, res: Response) => {
     agentWalletsCount: db.agent_wallets.length,
     agentTransactionsCount: db.agent_transactions.length,
     lastSync: db.sync_meta?.last_sync || new Date().toISOString(),
-    syncStatus: db.sync_meta?.status || 'active',
+    syncStatus: isConnected ? db.sync_meta?.status || 'active' : 'local_backup',
   });
 });
 
@@ -624,10 +856,7 @@ app.post('/api/sync/full', async (req: Request, res: Response) => {
 
     // Merge incoming frontend cache into backend db.json
     if (Array.isArray(categories) && categories.length > 0) {
-      const catMap = new Map<string, CategoryModel>();
-      for (const c of db.categories) catMap.set(c.id, c);
-      for (const c of categories) catMap.set(c.id, c);
-      db.categories = Array.from(catMap.values());
+      db.categories = deduplicateCategories([...db.categories, ...categories]);
     }
 
     if (Array.isArray(transactions) && transactions.length > 0) {
@@ -640,10 +869,7 @@ app.post('/api/sync/full', async (req: Request, res: Response) => {
     }
 
     if (Array.isArray(agent_wallets) && agent_wallets.length > 0) {
-      const wMap = new Map<string, AgentWalletModel>();
-      for (const w of db.agent_wallets) wMap.set(w.id, w);
-      for (const w of agent_wallets) wMap.set(w.id, w);
-      db.agent_wallets = Array.from(wMap.values());
+      db.agent_wallets = deduplicateWallets([...db.agent_wallets, ...agent_wallets]);
     }
 
     if (Array.isArray(agent_transactions) && agent_transactions.length > 0) {
@@ -691,6 +917,11 @@ app.post('/api/categories', async (req: Request, res: Response) => {
   const trimmed = name.trim();
   const db = readDB();
 
+  const existing = db.categories.find((c) => c.name.trim().toLowerCase() === trimmed.toLowerCase());
+  if (existing) {
+    return res.status(200).json({ category: existing });
+  }
+
   const newCat: CategoryModel = {
     id: generateUUID(),
     user_id: user_id ? String(user_id) : undefined,
@@ -701,8 +932,7 @@ app.post('/api/categories', async (req: Request, res: Response) => {
   db.categories.push(newCat);
   writeDB(db);
 
-  // Trigger non-blocking backend sync
-  syncBackendDataWithSupabase().catch(console.warn);
+  syncBackendDataWithSupabase().catch(() => {});
 
   res.status(201).json({ category: newCat });
 });
@@ -719,19 +949,30 @@ app.put('/api/categories/:id', async (req: Request, res: Response) => {
   target.name = name.trim();
   writeDB(db);
 
-  syncBackendDataWithSupabase().catch(console.warn);
+  syncBackendDataWithSupabase().catch(() => {});
   res.json({ category: target });
 });
 
 app.delete('/api/categories/:id', async (req: Request, res: Response) => {
   const { id } = req.params;
   const db = readDB();
+  const target = db.categories.find((c) => c.id === id);
   db.categories = db.categories.filter((c) => c.id !== id);
   writeDB(db);
 
   const sb = getSupabase();
-  if (sb) {
-    sb.from('categories').delete().eq('id', id).then(null, console.warn);
+  if (sb && target && canAttemptCloudSync()) {
+    sb.from('categories')
+      .delete()
+      .or(`id.eq.${id},name.eq."${target.name}"`)
+      .then(
+        ({ error }) => {
+          if (error && isNetworkError(error)) markCloudOffline(error);
+        },
+        (err) => {
+          if (isNetworkError(err)) markCloudOffline(err);
+        }
+      );
   }
 
   res.json({ success: true });
@@ -784,8 +1025,8 @@ app.post('/api/transactions', async (req: Request, res: Response) => {
   db.transactions.unshift(newTx);
   writeDB(db);
 
-  // Auto-sync in background
-  syncBackendDataWithSupabase().catch(console.warn);
+  // Trigger full sync sweep
+  syncBackendDataWithSupabase().catch(() => {});
 
   res.status(201).json({ transaction: newTx });
 });
@@ -797,8 +1038,18 @@ app.delete('/api/transactions/:id', async (req: Request, res: Response) => {
   writeDB(db);
 
   const sb = getSupabase();
-  if (sb) {
-    sb.from('transactions').delete().eq('id', id).then(null, console.warn);
+  if (sb && canAttemptCloudSync()) {
+    sb.from('transactions')
+      .delete()
+      .eq('id', id)
+      .then(
+        ({ error }) => {
+          if (error && isNetworkError(error)) markCloudOffline(error);
+        },
+        (err) => {
+          if (isNetworkError(err)) markCloudOffline(err);
+        }
+      );
   }
 
   res.json({ success: true });
@@ -835,7 +1086,7 @@ app.put('/api/agent/wallets/:id', async (req: Request, res: Response) => {
   }
   writeDB(db);
 
-  syncBackendDataWithSupabase().catch(console.warn);
+  syncBackendDataWithSupabase().catch(() => {});
   res.json({ wallet: updatedWallet });
 });
 
@@ -921,7 +1172,7 @@ app.post('/api/agent/transactions', async (req: Request, res: Response) => {
   writeDB(db);
 
   // Auto-sync in background
-  syncBackendDataWithSupabase().catch(console.warn);
+  syncBackendDataWithSupabase().catch(() => {});
 
   res.status(201).json({
     transaction: newAgentTx,
@@ -959,8 +1210,18 @@ app.delete('/api/agent/transactions/:id', async (req: Request, res: Response) =>
   writeDB(db);
 
   const sb = getSupabase();
-  if (sb) {
-    sb.from('agent_transactions').delete().eq('id', id).then(null, console.warn);
+  if (sb && canAttemptCloudSync()) {
+    sb.from('agent_transactions')
+      .delete()
+      .eq('id', id)
+      .then(
+        ({ error }) => {
+          if (error && isNetworkError(error)) markCloudOffline(error);
+        },
+        (err) => {
+          if (isNetworkError(err)) markCloudOffline(err);
+        }
+      );
   }
 
   res.json({ success: true, updated_wallets: db.agent_wallets });
@@ -998,7 +1259,7 @@ app.post('/api/backup/restore', async (req: Request, res: Response) => {
     if (Array.isArray(data.agent_transactions)) db.agent_transactions = data.agent_transactions;
     writeDB(db);
 
-    syncBackendDataWithSupabase().catch(console.warn);
+    syncBackendDataWithSupabase().catch(() => {});
 
     res.json({
       success: true,
@@ -1024,7 +1285,7 @@ app.post('/api/receipts/upload', async (req: Request, res: Response) => {
     const buffer = Buffer.from(base64Data, 'base64');
 
     const sb = getSupabase();
-    if (sb) {
+    if (sb && canAttemptCloudSync()) {
       try {
         const filePath = `receipts/${Date.now()}-${finalFileName}`;
         const { error: uploadError } = await sb.storage.from('receipts').upload(filePath, buffer, {
@@ -1036,8 +1297,11 @@ app.post('/api/receipts/upload', async (req: Request, res: Response) => {
           const { data } = sb.storage.from('receipts').getPublicUrl(filePath);
           return res.json({ url: data.publicUrl, provider: 'cloud' });
         }
+        if (isNetworkError(uploadError)) {
+          markCloudOffline(uploadError);
+        }
       } catch (err) {
-        console.warn('Supabase storage exception:', err);
+        if (isNetworkError(err)) markCloudOffline(err);
       }
     }
 

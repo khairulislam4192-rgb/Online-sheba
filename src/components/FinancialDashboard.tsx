@@ -4,7 +4,6 @@ import {
   ArrowDownRight,
   TrendingUp,
   TrendingDown,
-  Layers,
   Calendar,
   CalendarRange,
   ChevronLeft,
@@ -12,6 +11,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { Transaction, DateFilterType } from '../types';
+import { DateFilterDropdown } from './DateFilterDropdown';
 
 interface FinancialDashboardProps {
   transactions: Transaction[];
@@ -60,7 +60,6 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
   onCustomEndDateChange,
   onCustomStartDateChange,
 }) => {
-  // Filter transactions accurately based on local date
   const filteredTransactions = React.useMemo(() => {
     const todayStr = getLocalDateString(new Date());
     const yesterdayStr = getLocalDateString(new Date(Date.now() - 24 * 60 * 60 * 1000));
@@ -99,7 +98,6 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
     });
   }, [transactions, selectedDateFilter, customDate, customStartDate, customEndDate]);
 
-  // Calculate metrics separated by Cash, bKash, and Nagad
   const metrics = React.useMemo(() => {
     let totalSale = 0;
     let saleCash = 0;
@@ -126,8 +124,6 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
       }
     }
 
-    const netProfit = totalSale - totalExpense;
-
     return {
       totalSale,
       saleCash,
@@ -137,7 +133,7 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
       expenseCash,
       expenseBkash,
       expenseNagad,
-      netProfit,
+      netProfit: totalSale - totalExpense,
       salesCount: filteredTransactions.filter((t) => t.type === 'sale').length,
       expenseCount: filteredTransactions.filter((t) => t.type === 'expense').length,
     };
@@ -149,13 +145,12 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
     { id: 'week', label: '7 Days (৭ দিন)' },
     { id: 'month', label: 'This Month (চলতি মাস)' },
     { id: 'all', label: 'All Time (সব সময়)' },
-    { id: 'custom', label: '📅 Custom Date (নির্দিষ্ট তারিখ)' },
-    { id: 'range', label: '📅 Range (পরিসীমা)' },
-  ] as const;
+    { id: 'custom', label: 'Custom Date (নির্দিষ্ট তারিখ)' },
+    { id: 'range', label: 'Date Range (পরিসীমা)' },
+  ];
 
   const isProfit = metrics.netProfit >= 0;
 
-  // Day step handlers
   const handlePrevDay = () => {
     try {
       const [y, m, d] = customDate.split('-').map(Number);
@@ -181,59 +176,55 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
   };
 
   const getActiveFilterLabel = () => {
-    if (selectedDateFilter === 'custom') {
-      return `Date: ${formatDisplayDate(customDate)}`;
-    }
-    if (selectedDateFilter === 'range') {
-      return `Range: ${customStartDate} to ${customEndDate}`;
-    }
+    if (selectedDateFilter === 'custom') return formatDisplayDate(customDate);
+    if (selectedDateFilter === 'range') return `${customStartDate} to ${customEndDate}`;
     return filterTabs.find((f) => f.id === selectedDateFilter)?.label || 'Overview';
   };
 
   return (
-    <div className="space-y-3.5">
-      {/* Date Filter & Control Bar */}
-      <div className="flex flex-col gap-2.5">
+    <section className="space-y-4">
+      {/* Toolbar Row */}
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-indigo-600" />
-            <h2 className="text-xs font-bold text-zinc-700 uppercase tracking-wider">
-              Financial Overview ({getActiveFilterLabel()})
+          <div className="flex items-center gap-2 text-xs text-[#5A6A63] dark:text-[#8CA097]">
+            <h2 className="text-sm font-semibold text-[#14201C] dark:text-[#EDF4F0]">
+              Financial Overview
             </h2>
+            <span aria-hidden="true">·</span>
+            <span>{getActiveFilterLabel()}</span>
           </div>
 
-          {/* Date Filter Pills */}
-          <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-2xs self-start sm:self-auto overflow-x-auto max-w-full">
-            {filterTabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => onDateFilterChange(tab.id as DateFilterType)}
-                className={`px-3 py-1.5 font-semibold rounded-lg transition-all whitespace-nowrap text-xs ${
-                  selectedDateFilter === tab.id
-                    ? 'bg-zinc-900 text-white shadow-xs'
-                    : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="self-start sm:self-auto">
+            <DateFilterDropdown
+              value={selectedDateFilter}
+              onChange={onDateFilterChange}
+              options={filterTabs.map((t) => ({ id: t.id as DateFilterType, label: t.label }))}
+              activeLabelOverride={
+                selectedDateFilter === 'custom'
+                  ? formatDisplayDate(customDate)
+                  : selectedDateFilter === 'range'
+                  ? `${customStartDate} → ${customEndDate}`
+                  : undefined
+              }
+              align="right"
+            />
           </div>
         </div>
 
-        {/* Custom Single Date Selector Bar */}
+        {/* Custom Single Date Bar */}
         {selectedDateFilter === 'custom' && (
-          <div className="bg-indigo-50/70 border border-indigo-200/90 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs animate-in fade-in">
+          <div className="bg-white dark:bg-[#111A17] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-indigo-900 flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-indigo-600" />
-                Select Date (তারিখ নির্বাচন করুন):
+              <span className="font-semibold text-[#14201C] dark:text-[#EDF4F0] flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-[#0F3D34] dark:text-[#2DD4BF]" />
+                Select Date
               </span>
-              <div className="flex items-center gap-1 bg-white border border-indigo-200 rounded-lg p-0.5 shadow-2xs">
+              <div className="flex items-center gap-1 border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg p-0.5 bg-[#F4F5F2] dark:bg-[#0B1210]">
                 <button
                   type="button"
                   onClick={handlePrevDay}
                   title="Previous Day"
-                  className="p-1.5 hover:bg-zinc-100 text-zinc-700 rounded-md transition-colors"
+                  className="p-1.5 hover:bg-white dark:hover:bg-[#1A2722] text-[#2D3E37] dark:text-[#C8D6CE] rounded-md transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -241,71 +232,59 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
                   type="date"
                   value={customDate}
                   onChange={(e) => onCustomDateChange?.(e.target.value)}
-                  className="px-2 py-1 text-xs font-bold text-zinc-900 bg-transparent border-0 focus:outline-none cursor-pointer"
+                  className="px-2 py-1 text-xs font-mono font-semibold text-[#14201C] dark:text-[#EDF4F0] bg-transparent border-0 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleNextDay}
                   title="Next Day"
-                  className="p-1.5 hover:bg-zinc-100 text-zinc-700 rounded-md transition-colors"
+                  className="p-1.5 hover:bg-white dark:hover:bg-[#1A2722] text-[#2D3E37] dark:text-[#C8D6CE] rounded-md transition-colors"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-
               <button
                 type="button"
                 onClick={handleJumpToday}
-                className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg shadow-2xs transition-colors"
+                className="px-3 py-1.5 bg-[#0F3D34] hover:bg-[#155E4E] text-[#F4F5F2] dark:bg-[#14B8A6] dark:text-[#081210] font-semibold rounded-lg transition-colors"
               >
                 Today (আজ)
               </button>
             </div>
-
-            <div className="font-semibold text-indigo-900 flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-md bg-indigo-100/90 border border-indigo-300/80">
-                {formatDisplayDate(customDate)}
-              </span>
-              <button
-                type="button"
-                onClick={() => onDateFilterChange('today')}
-                className="text-indigo-700 hover:text-indigo-950 font-bold underline text-[11px] flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" /> Reset to Today
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onDateFilterChange('today')}
+              className="text-[#0F3D34] dark:text-[#2DD4BF] hover:underline font-semibold flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" /> Reset
+            </button>
           </div>
         )}
 
-        {/* Custom Date Range Selector Bar */}
+        {/* Date Range Bar */}
         {selectedDateFilter === 'range' && (
-          <div className="bg-indigo-50/70 border border-indigo-200/90 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs animate-in fade-in">
+          <div className="bg-white dark:bg-[#111A17] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-indigo-900 flex items-center gap-1.5">
-                <CalendarRange className="w-4 h-4 text-indigo-600" />
-                Date Range (তারিখের পরিসীমা):
+              <span className="font-semibold text-[#14201C] dark:text-[#EDF4F0] flex items-center gap-1.5">
+                <CalendarRange className="w-4 h-4 text-[#0F3D34] dark:text-[#2DD4BF]" />
+                Date Range
               </span>
-              <div className="flex items-center gap-1.5">
-                <label className="text-zinc-600 font-semibold text-[11px]">From:</label>
-                <input
-                  type="date"
-                  value={customStartDate}
-                  onChange={(e) => onCustomStartDateChange?.(e.target.value)}
-                  className="px-2.5 py-1 text-xs font-bold text-zinc-900 bg-white border border-indigo-200 rounded-lg focus:outline-none shadow-2xs cursor-pointer"
-                />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <label className="text-zinc-600 font-semibold text-[11px]">To:</label>
-                <input
-                  type="date"
-                  value={customEndDate}
-                  onChange={(e) => onCustomEndDateChange?.(e.target.value)}
-                  className="px-2.5 py-1 text-xs font-bold text-zinc-900 bg-white border border-indigo-200 rounded-lg focus:outline-none shadow-2xs cursor-pointer"
-                />
-              </div>
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => onCustomStartDateChange?.(e.target.value)}
+                className="px-2.5 py-1 text-xs font-mono font-semibold text-[#14201C] dark:text-[#EDF4F0] bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg focus:outline-none"
+              />
+              <span className="text-[#5A6A63] dark:text-[#8CA097]">to</span>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => onCustomEndDateChange?.(e.target.value)}
+                className="px-2.5 py-1 text-xs font-mono font-semibold text-[#14201C] dark:text-[#EDF4F0] bg-[#F4F5F2] dark:bg-[#0B1210] border border-[#E2E5DE] dark:border-[#1F2D28] rounded-lg focus:outline-none"
+              />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -314,7 +293,7 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
                   onCustomStartDateChange?.(getLocalDateString(start));
                   onCustomEndDateChange?.(getLocalDateString(now));
                 }}
-                className="px-2 py-1 bg-white hover:bg-zinc-100 border border-indigo-200 rounded-md font-semibold text-zinc-700 text-[11px]"
+                className="font-semibold text-[#2D3E37] dark:text-[#C8D6CE] hover:text-[#0F3D34] dark:hover:text-[#2DD4BF]"
               >
                 This Month
               </button>
@@ -326,14 +305,14 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
                   onCustomStartDateChange?.(getLocalDateString(start));
                   onCustomEndDateChange?.(getLocalDateString(now));
                 }}
-                className="px-2 py-1 bg-white hover:bg-zinc-100 border border-indigo-200 rounded-md font-semibold text-zinc-700 text-[11px]"
+                className="font-semibold text-[#2D3E37] dark:text-[#C8D6CE] hover:text-[#0F3D34] dark:hover:text-[#2DD4BF]"
               >
                 Last 30 Days
               </button>
               <button
                 type="button"
                 onClick={() => onDateFilterChange('today')}
-                className="text-indigo-700 hover:text-indigo-950 font-bold underline text-[11px] flex items-center gap-1"
+                className="text-[#0F3D34] dark:text-[#2DD4BF] hover:underline font-semibold flex items-center gap-1"
               >
                 <RotateCcw className="w-3 h-3" /> Reset
               </button>
@@ -342,176 +321,131 @@ export const FinancialDashboard: React.FC<FinancialDashboardProps> = ({
         )}
       </div>
 
-      {/* 3 Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1: Total Sales */}
-        <div className="bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs hover:shadow-md transition-shadow relative overflow-hidden group">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-bl-full pointer-events-none" />
-
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              {selectedDateFilter === 'today'
-                ? "Today's Total Sale (আজকের বিক্রি)"
-                : selectedDateFilter === 'custom'
-                ? 'Filtered Date Sale (নির্বাচিত দিনের বিক্রি)'
-                : 'Total Sales (মোট বিক্রি)'}
-            </span>
-            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <ArrowUpRight className="w-4 h-4" />
+      {/* Unified 3-Column Financial Metric Panel (Single Elevation, Hairline Dividers) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 bg-white dark:bg-[#111A17] rounded-xl border border-[#E2E5DE] dark:border-[#1F2D28] divide-y md:divide-y-0 md:divide-x divide-[#E2E5DE] dark:divide-[#1F2D28] overflow-hidden">
+        {/* Total Sales */}
+        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5A6A63] dark:text-[#8CA097]">
+                Total Sales (মোট বিক্রি)
+              </span>
+              <ArrowUpRight className="w-4 h-4 text-[#0E7A5F] dark:text-[#34D399]" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold tracking-tight text-[#14201C] dark:text-[#EDF4F0] font-mono tabular-nums">
+                ৳{metrics.totalSale.toLocaleString('en-IN')}
+              </span>
+              <span className="text-xs text-[#6A7B73] dark:text-[#7A9086] tabular-nums">
+                {metrics.salesCount} entries
+              </span>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight text-zinc-900 font-mono">
-              ৳{metrics.totalSale.toLocaleString('en-IN')}
-            </span>
-            <span className="text-xs text-zinc-500 font-medium">
-              ({metrics.salesCount} entries)
-            </span>
-          </div>
-
-          {/* Dedicated Separate Breakdown: Cash, bKash, Nagad */}
-          <div className="mt-4 pt-3.5 border-t border-zinc-100 grid grid-cols-3 gap-1.5 text-xs">
-            {/* Cash */}
-            <div className="bg-emerald-50/60 border border-emerald-200/60 rounded-lg p-2 text-center">
-              <div className="text-[10px] font-bold text-emerald-800 uppercase tracking-tight">Cash</div>
-              <div className="font-mono font-bold text-zinc-900 mt-0.5 text-xs">
+          <div className="pt-3.5 border-t border-[#ECEFE9] dark:border-[#1B2823] grid grid-cols-3 gap-3 text-xs">
+            <div>
+              <div className="text-[11px] text-[#5A6A63] dark:text-[#8CA097]">Cash</div>
+              <div className="font-mono tabular-nums font-semibold text-[#0E7A5F] dark:text-[#34D399] mt-0.5">
                 ৳{metrics.saleCash.toLocaleString('en-IN')}
               </div>
             </div>
-
-            {/* bKash */}
-            <div className="bg-pink-50/70 border border-pink-200/80 rounded-lg p-2 text-center">
-              <div className="text-[10px] font-bold text-[#e2136e] uppercase tracking-tight">bKash</div>
-              <div className="font-mono font-bold text-zinc-900 mt-0.5 text-xs">
+            <div>
+              <div className="text-[11px] text-[#5A6A63] dark:text-[#8CA097]">bKash</div>
+              <div className="font-mono tabular-nums font-semibold text-[#D12053] dark:text-[#F472B6] mt-0.5">
                 ৳{metrics.saleBkash.toLocaleString('en-IN')}
               </div>
             </div>
-
-            {/* Nagad */}
-            <div className="bg-orange-50/70 border border-orange-200/80 rounded-lg p-2 text-center">
-              <div className="text-[10px] font-bold text-[#ea580c] uppercase tracking-tight">Nagad</div>
-              <div className="font-mono font-bold text-zinc-900 mt-0.5 text-xs">
+            <div>
+              <div className="text-[11px] text-[#5A6A63] dark:text-[#8CA097]">Nagad</div>
+              <div className="font-mono tabular-nums font-semibold text-[#E05212] dark:text-[#FB923C] mt-0.5">
                 ৳{metrics.saleNagad.toLocaleString('en-IN')}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Card 2: Total Expenses */}
-        <div className="bg-white rounded-2xl border border-rose-200/80 p-5 shadow-xs hover:shadow-md transition-shadow relative overflow-hidden group">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/5 rounded-bl-full pointer-events-none" />
-
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-rose-500" />
-              {selectedDateFilter === 'today'
-                ? "Today's Total Expense (আজকের খরচ)"
-                : selectedDateFilter === 'custom'
-                ? 'Filtered Date Expense (নির্বাচিত দিনের খরচ)'
-                : 'Total Expenses (মোট খরচ)'}
-            </span>
-            <div className="p-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">
-              <ArrowDownRight className="w-4 h-4" />
+        {/* Total Expenses */}
+        <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5A6A63] dark:text-[#8CA097]">
+                Total Expenses (মোট খরচ)
+              </span>
+              <ArrowDownRight className="w-4 h-4 text-[#C0392B] dark:text-[#F87171]" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold tracking-tight text-[#14201C] dark:text-[#EDF4F0] font-mono tabular-nums">
+                ৳{metrics.totalExpense.toLocaleString('en-IN')}
+              </span>
+              <span className="text-xs text-[#6A7B73] dark:text-[#7A9086] tabular-nums">
+                {metrics.expenseCount} entries
+              </span>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight text-zinc-900 font-mono">
-              ৳{metrics.totalExpense.toLocaleString('en-IN')}
-            </span>
-            <span className="text-xs text-zinc-500 font-medium">
-              ({metrics.expenseCount} entries)
-            </span>
-          </div>
-
-          {/* Dedicated Separate Breakdown: Cash, bKash, Nagad */}
-          <div className="mt-4 pt-3.5 border-t border-zinc-100 grid grid-cols-3 gap-1.5 text-xs">
-            {/* Cash */}
-            <div className="bg-emerald-50/60 border border-emerald-200/60 rounded-lg p-2 text-center">
-              <div className="text-[10px] font-bold text-emerald-800 uppercase tracking-tight">Cash</div>
-              <div className="font-mono font-bold text-zinc-900 mt-0.5 text-xs">
+          <div className="pt-3.5 border-t border-[#ECEFE9] dark:border-[#1B2823] grid grid-cols-3 gap-3 text-xs">
+            <div>
+              <div className="text-[11px] text-[#5A6A63] dark:text-[#8CA097]">Cash</div>
+              <div className="font-mono tabular-nums font-semibold text-[#14201C] dark:text-[#E8EFEA] mt-0.5">
                 ৳{metrics.expenseCash.toLocaleString('en-IN')}
               </div>
             </div>
-
-            {/* bKash */}
-            <div className="bg-pink-50/70 border border-pink-200/80 rounded-lg p-2 text-center">
-              <div className="text-[10px] font-bold text-[#e2136e] uppercase tracking-tight">bKash</div>
-              <div className="font-mono font-bold text-zinc-900 mt-0.5 text-xs">
+            <div>
+              <div className="text-[11px] text-[#5A6A63] dark:text-[#8CA097]">bKash</div>
+              <div className="font-mono tabular-nums font-semibold text-[#D12053] dark:text-[#F472B6] mt-0.5">
                 ৳{metrics.expenseBkash.toLocaleString('en-IN')}
               </div>
             </div>
-
-            {/* Nagad */}
-            <div className="bg-orange-50/70 border border-orange-200/80 rounded-lg p-2 text-center">
-              <div className="text-[10px] font-bold text-[#ea580c] uppercase tracking-tight">Nagad</div>
-              <div className="font-mono font-bold text-zinc-900 mt-0.5 text-xs">
+            <div>
+              <div className="text-[11px] text-[#5A6A63] dark:text-[#8CA097]">Nagad</div>
+              <div className="font-mono tabular-nums font-semibold text-[#E05212] dark:text-[#FB923C] mt-0.5">
                 ৳{metrics.expenseNagad.toLocaleString('en-IN')}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Card 3: Net Profit / Loss - Dynamic Color: GREEN if Profit, RED if Loss */}
+        {/* Net Profit / Loss — Authoritative Focal Cell */}
         <div
-          className={`rounded-2xl p-5 shadow-xs hover:shadow-md transition-all border-2 relative overflow-hidden ${
+          className={`p-5 sm:p-6 flex flex-col justify-between gap-4 ${
             isProfit
-              ? 'bg-gradient-to-br from-emerald-50 via-emerald-50/80 to-teal-100/50 border-emerald-500 text-emerald-950'
-              : 'bg-gradient-to-br from-rose-50 via-rose-50/80 to-red-100/50 border-rose-500 text-rose-950'
+              ? 'bg-[#0F3D34] text-[#F4F5F2] dark:bg-[#13322B]'
+              : 'bg-[#7F1D1D] text-[#FEF2F2] dark:bg-[#3A1616]'
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
-            <span
-              className={`text-xs font-black uppercase tracking-wider ${
-                isProfit ? 'text-emerald-800' : 'text-rose-800'
-              }`}
-            >
-              Net Profit / Loss (লাভ বা লোকসান)
-            </span>
-            <div
-              className={`p-2 rounded-xl border font-bold text-xs flex items-center gap-1 ${
-                isProfit
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                  : 'bg-rose-600 text-white border-rose-600 shadow-xs'
-              }`}
-            >
-              {isProfit ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
-              <span>{isProfit ? 'PROFIT' : 'LOSS'}</span>
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-white/80">
+                Net Profit / Loss (লাভ বা লোকসান)
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-white/95">
+                {isProfit ? (
+                  <TrendingUp className="w-4 h-4 text-[#6EE7B7]" />
+                ) : (
+                  <TrendingDown className="w-4 h-4 text-[#FCA5A5]" />
+                )}
+                <span>{isProfit ? 'Profit' : 'Loss'}</span>
+              </span>
+            </div>
+
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold tracking-tight font-mono tabular-nums text-white">
+                {isProfit ? '' : '-'}৳{Math.abs(metrics.netProfit).toLocaleString('en-IN')}
+              </span>
+              <span className="text-xs text-white/70">
+                {isProfit ? 'Net gain' : 'Deficit'}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span
-              className={`text-3xl font-extrabold tracking-tight font-mono ${
-                isProfit ? 'text-emerald-900' : 'text-rose-900'
-              }`}
-            >
-              ৳{Math.abs(metrics.netProfit).toLocaleString('en-IN')}
-            </span>
-            <span
-              className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                isProfit ? 'bg-emerald-200/80 text-emerald-900' : 'bg-rose-200/80 text-rose-900'
-              }`}
-            >
-              {isProfit ? 'Net Gain' : 'Deficit'}
-            </span>
-          </div>
-
-          {/* Cash Balance in Drawer vs Mobile Balances */}
-          <div className="mt-4 pt-3.5 border-t border-black/10 flex items-center justify-between text-xs">
-            <span className="font-semibold text-zinc-700">Net Cash In Hand:</span>
-            <span
-              className={`font-mono font-extrabold text-sm ${
-                metrics.saleCash - metrics.expenseCash >= 0 ? 'text-emerald-800' : 'text-rose-800'
-              }`}
-            >
+          <div className="pt-3.5 border-t border-white/15 flex items-center justify-between text-xs">
+            <span className="text-white/75">Net cash in hand</span>
+            <span className="font-mono tabular-nums font-bold text-sm text-white">
               ৳{(metrics.saleCash - metrics.expenseCash).toLocaleString('en-IN')}
             </span>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

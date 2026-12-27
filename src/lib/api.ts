@@ -4,7 +4,7 @@
  * with automatic background Supabase cloud sync & offline-first localStorage cache
  */
 
-import * as XLSX from 'xlsx';
+import { downloadAccountsLedgerExcel, downloadAgentLedgerExcel } from './excelExport';
 import { Category, Transaction, UserProfile, AgentWallet, AgentTransaction } from '../types';
 
 export const LOCAL_STORAGE_KEYS = {
@@ -420,6 +420,7 @@ export async function updateCategory(
 
 export async function deleteCategory(userId: string, id: string): Promise<void> {
   const current = getLocalCategories(userId);
+  const target = current.find((c) => c.id === id);
   const updated = current.filter((c) => c.id !== id);
   saveLocalCategories(userId, updated);
 
@@ -766,9 +767,10 @@ export async function syncAllDataToSupabase(
         if (result.data.agent_wallets) saveLocalAgentWallets(userId, result.data.agent_wallets);
         if (result.data.agent_transactions) saveLocalAgentTransactions(userId, result.data.agent_transactions);
       }
+
       return {
         success: true,
-        message: 'ব্যাকএন্ড সার্ভার ও সুপাবেজ ক্লাউডের সাথে সফলভাবে সমস্ত হিসাব সিঙ্ক হয়েছে!',
+        message: result.message || 'লোকাল ও ব্যাকএন্ড ডাটা সফলভাবে সংরক্ষিত হয়েছে।',
         count: txs.length + agentTxs.length,
       };
     }
@@ -885,80 +887,7 @@ export function exportTransactionsToExcel(
   shopName: string = 'Online Sheba'
 ) {
   if (transactions.length === 0) return;
-
-  const paymentLabels: Record<string, string> = {
-    cash: 'Cash',
-    bkash: 'bKash',
-    nagad: 'Nagad',
-  };
-
-  const excelRows = transactions.map((tx, idx) => {
-    const dateObj = new Date(tx.created_at);
-    const dateStr = dateObj.toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-    const timeStr = dateObj.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
-
-    return {
-      'ক্রমিক (SL)': idx + 1,
-      'তারিখ (Date)': dateStr,
-      'সময় (Time)': timeStr,
-      'ধরণ (Type)': tx.type === 'sale' ? 'বিক্রয় (Sale)' : 'খরচ (Expense)',
-      'ক্যাটাগরি (Category)': tx.category,
-      'বিবরণ (Description)': tx.description || '-',
-      'টাকা (Amount ৳)': Number(tx.amount) || 0,
-      'পেমেন্ট মাধ্যম (Payment Method)': paymentLabels[tx.payment_method] || tx.payment_method,
-      'গ্রাহকের নাম (Customer Name)': tx.customer_name || '-',
-      'গ্রাহকের মোবাইল (Mobile)': tx.customer_phone || '-',
-    };
-  });
-
-  const worksheet = XLSX.utils.json_to_sheet(excelRows);
-  const columnWidths = [
-    { wch: 10 },
-    { wch: 14 },
-    { wch: 12 },
-    { wch: 16 },
-    { wch: 28 },
-    { wch: 32 },
-    { wch: 15 },
-    { wch: 18 },
-    { wch: 22 },
-    { wch: 18 },
-  ];
-  worksheet['!cols'] = columnWidths;
-
-  const totalSales = transactions
-    .filter((t) => t.type === 'sale')
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  const totalExpense = transactions
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  const netProfit = totalSales - totalExpense;
-
-  XLSX.utils.sheet_add_aoa(
-    worksheet,
-    [
-      [],
-      ['--- হিসাব সারসংক্ষেপ (Summary) ---'],
-      ['মোট বিক্রয় (Total Sales)', `৳ ${totalSales.toLocaleString('en-IN')}`],
-      ['মোট খরচ (Total Expenses)', `৳ ${totalExpense.toLocaleString('en-IN')}`],
-      ['নীট লাভ / ব্যালেন্স (Net Balance)', `৳ ${netProfit.toLocaleString('en-IN')}`],
-    ],
-    { origin: -1 }
-  );
-
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Accounts Ledger');
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const cleanShop = shopName.replace(/[^a-zA-Z0-9]/g, '_');
-  XLSX.writeFile(workbook, `${cleanShop}_Accounts_Ledger_${todayStr}.xlsx`);
+  void downloadAccountsLedgerExcel(transactions, shopName);
 }
 
 export function exportAgentTransactionsToExcel(
@@ -967,82 +896,7 @@ export function exportAgentTransactionsToExcel(
   dateLabel?: string
 ) {
   if (transactions.length === 0) return;
-
-  const typeLabels: Record<string, string> = {
-    cash_in: 'ক্যাশ ইন (Cash In)',
-    cash_out: 'ক্যাশ আউট (Cash Out)',
-    bill_pay: 'বিল পে (Bill Pay)',
-    dsr_balance_in: 'ডিএসআর লোড (DSR Load)',
-    balance_adjustment: 'ব্যালেন্স সমন্বয় (Adjustment)',
-  };
-
-  const providerLabels: Record<string, string> = {
-    bkash: 'বিকাশ (bKash)',
-    nagad: 'নগদ (Nagad)',
-    rocket: 'রকেট (Rocket)',
-    upay: 'উপায় (Upay)',
-  };
-
-  const excelRows = transactions.map((at, idx) => {
-    const d = new Date(at.created_at);
-    const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-    const timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-
-    return {
-      'ক্রমিক (SL)': idx + 1,
-      'তারিখ (Date)': dateStr,
-      'সময় (Time)': timeStr,
-      'প্রোভাইডার (MFS)': providerLabels[at.provider] || at.provider.toUpperCase(),
-      'লেনদেনের ধরণ (Type)': typeLabels[at.type] || at.type,
-      'টাকার পরিমাণ (Amount ৳)': Number(at.amount) || 0,
-      'কমিশন (Commission ৳)': Number(at.commission) || 0,
-      'গ্রাহকের মোবাইল (Mobile)': at.customer_phone,
-      'গ্রাহকের নাম (Customer)': at.customer_name || '-',
-      'TrxID / ট্রানজেকশন আইডি': at.trx_id || '-',
-      'বিল ধরণ / নম্বর': at.bill_type ? `${at.bill_type} (${at.bill_number || ''})` : '-',
-      'নোট (Note)': at.note || '-',
-    };
-  });
-
-  const worksheet = XLSX.utils.json_to_sheet(excelRows);
-  worksheet['!cols'] = [
-    { wch: 8 },
-    { wch: 14 },
-    { wch: 12 },
-    { wch: 16 },
-    { wch: 22 },
-    { wch: 16 },
-    { wch: 16 },
-    { wch: 18 },
-    { wch: 20 },
-    { wch: 22 },
-    { wch: 24 },
-    { wch: 20 },
-  ];
-
-  const totalAmount = transactions.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
-  const totalCommission = transactions.reduce((acc, t) => acc + (Number(t.commission) || 0), 0);
-  const totalCashIn = transactions.filter((t) => t.type === 'cash_in').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
-  const totalCashOut = transactions.filter((t) => t.type === 'cash_out').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
-
-  XLSX.utils.sheet_add_aoa(
-    worksheet,
-    [
-      [],
-      ['--- এজেন্ট খাতা সারসংক্ষেপ (Agent Ledger Summary) ---'],
-      ['মোট লেনদেন ভলিউম (Total Volume)', `৳ ${totalAmount.toLocaleString('en-IN')}`],
-      ['মোট অর্জিত কমিশন (Total Commission)', `৳ ${totalCommission.toLocaleString('en-IN')}`],
-      ['মোট ক্যাশ ইন (Total Cash In)', `৳ ${totalCashIn.toLocaleString('en-IN')}`],
-      ['মোট ক্যাশ আউট (Total Cash Out)', `৳ ${totalCashOut.toLocaleString('en-IN')}`],
-    ],
-    { origin: -1 }
-  );
-
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Agent Ledger');
-  const todayStr = dateLabel ? String(dateLabel).replace(/[^a-zA-Z0-9_-]/g, '_') : new Date().toISOString().slice(0, 10);
-  const cleanShop = shopName.replace(/[^a-zA-Z0-9]/g, '_');
-  XLSX.writeFile(workbook, `${cleanShop}_Agent_Ledger_${todayStr}.xlsx`);
+  void downloadAgentLedgerExcel(transactions, shopName, dateLabel);
 }
 
 // Backward-compatibility exports for modal & settings
