@@ -793,16 +793,18 @@ export function exportFullBackupJson(userId: string) {
   const cats = getLocalCategories(userId);
   const agentWallets = getLocalAgentWallets(userId);
   const agentTxs = getLocalAgentTransactions(userId);
+  const cashBoxEntries = getLocalCashBoxEntries(userId);
 
   const backupData = {
     app: 'Online Sheba',
-    version: '3.0',
+    version: '3.1',
     exportDate: new Date().toISOString(),
     userId,
     categories: cats,
     transactions: txs,
     agentWallets,
     agentTransactions: agentTxs,
+    cashBoxEntries,
   };
 
   const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -823,7 +825,7 @@ export async function restoreFullBackupJson(
 ): Promise<{ success: boolean; message?: string; restoredTxs?: number; restoredCats?: number }> {
   try {
     const data = JSON.parse(jsonString);
-    if (!data.transactions && !data.categories && !data.agentTransactions) {
+    if (!data.transactions && !data.categories && !data.agentTransactions && !data.cashBoxEntries) {
       return { success: false, message: 'Invalid backup file format' };
     }
 
@@ -831,11 +833,13 @@ export async function restoreFullBackupJson(
     const cats: Category[] = data.categories || [];
     const agentWallets: AgentWallet[] = data.agentWallets || [];
     const agentTxs: AgentTransaction[] = data.agentTransactions || [];
+    const cashBoxEntries: CashBoxEntry[] = data.cashBoxEntries || [];
 
     saveLocalTransactions(userId, txs);
     saveLocalCategories(userId, cats);
     if (agentWallets.length > 0) saveLocalAgentWallets(userId, agentWallets);
     if (agentTxs.length > 0) saveLocalAgentTransactions(userId, agentTxs);
+    if (cashBoxEntries.length > 0) saveLocalCashBoxEntries(userId, cashBoxEntries);
 
     // Push to backend server
     fetch('/api/backup/restore', {
@@ -846,12 +850,13 @@ export async function restoreFullBackupJson(
         transactions: txs,
         agent_wallets: agentWallets,
         agent_transactions: agentTxs,
+        cash_box_entries: cashBoxEntries,
       }),
     }).catch(console.warn);
 
     return {
       success: true,
-      restoredTxs: txs.length + agentTxs.length,
+      restoredTxs: txs.length + agentTxs.length + cashBoxEntries.length,
       restoredCats: cats.length,
     };
   } catch (err: any) {
@@ -910,64 +915,120 @@ export function exportCashBoxToExcel(
   void downloadCashBoxExcel(entries, shopName);
 }
 
-export async function fetchCashBoxEntries(userId: string): Promise<CashBoxEntry[]> {
-  try {
-    const res = await fetch(`/api/cashbox?user_id=${encodeURIComponent(userId)}`);
-    if (res.ok) {
-      const data = (await res.json()) as CashBoxEntry[];
-      try {
-        localStorage.setItem(`${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`, JSON.stringify(data));
-      } catch {}
-      return data;
-    }
-  } catch {
-    // Fallback to localStorage cache if server unreachable
-  }
-
+function getLocalCashBoxEntries(userId: string): CashBoxEntry[] {
   try {
     const raw = localStorage.getItem(`${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`);
-    if (raw) return JSON.parse(raw) as CashBoxEntry[];
-  } catch {}
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as CashBoxEntry[];
+    }
+  } catch (e) {
+    console.warn(e);
+  }
   return [];
+}
+
+function saveLocalCashBoxEntries(userId: string, entries: CashBoxEntry[]) {
+  try {
+    localStorage.setItem(`${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`, JSON.stringify(entries));
+  } catch (e) {
+    console.warn(e);
+  }
+}
+
+export async function fetchCashBoxEntries(userId: string): Promise<CashBoxEntry[]> {
+  const local = getLocalCashBoxEntries(userId);
+
+  try {
+    const res = await fetch(`/api/cashbox?user_id=${encodeURIComponent(userId)}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        const map = new Map<string, CashBoxEntry>();
+        for (const item of local) map.set(item.id, item);
+        for (const item of data as CashBoxEntry[]) {
+          if (item && item.id) map.set(item.id, { ...item, user_id: userId });
+        }
+        const merged = Array.from(map.values()).sort((a, b) => {
+          const cmp = String(b.entry_date || '').localeCompare(String(a.entry_date || ''));
+          if (cmp !== 0) return cmp;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
+        saveLocalCashBoxEntries(userId, merged);
+        return merged;
+      }
+    }
+  } catch {
+    // Fallback to localStorage cache if backend server is unreachable (e.g. static Vercel deploy)
+  }
+
+  return local;
 }
 
 export async function addCashBoxEntry(
   userId: string,
   payload: Omit<CashBoxEntry, 'id' | 'created_at' | 'user_id'>
 ): Promise<CashBoxEntry> {
-  const res = await fetch('/api/cashbox', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...payload, user_id: userId }),
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Failed to save cash box entry' }));
-    throw new Error(err.error || 'Failed to save cash box entry');
+  const numericAmount = Number(payload.amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    throw new Error('Amount must be greater than 0');
   }
 
-  const created = (await res.json()) as CashBoxEntry;
+  const entryId = generateUUID();
+  const createdAt = new Date().toISOString();
+  const localEntry: CashBoxEntry = {
+    ...payload,
+    amount: numericAmount,
+    id: entryId,
+    user_id: userId,
+    created_at: createdAt,
+  };
+
+  // 1. Instant local optimistic save (ensures Cash Box works even on static Vercel hosting)
+  const existing = getLocalCashBoxEntries(userId);
+  saveLocalCashBoxEntries(userId, [localEntry, ...existing]);
+
+  // 2. Best-effort sync to Express backend when available
   try {
-    const key = `${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`;
-    const existing = JSON.parse(localStorage.getItem(key) || '[]') as CashBoxEntry[];
-    localStorage.setItem(key, JSON.stringify([created, ...existing]));
-  } catch {}
-  return created;
+    const res = await fetch('/api/cashbox', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...localEntry, user_id: userId }),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const serverEntry = (await res.json()) as CashBoxEntry;
+      if (serverEntry && serverEntry.id) {
+        const normalized: CashBoxEntry = { ...serverEntry, user_id: userId };
+        const updated = [normalized, ...existing.filter((e) => e.id !== entryId && e.id !== normalized.id)];
+        saveLocalCashBoxEntries(userId, updated);
+        return normalized;
+      }
+    }
+  } catch (err) {
+    console.warn('Backend addCashBoxEntry warning (saved locally):', err);
+  }
+
+  return localEntry;
 }
 
 export async function deleteCashBoxEntry(userId: string, id: string): Promise<void> {
-  const res = await fetch(`/api/cashbox/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Failed to delete cash box entry' }));
-    throw new Error(err.error || 'Failed to delete cash box entry');
-  }
+  // 1. Instant local delete
+  const existing = getLocalCashBoxEntries(userId);
+  saveLocalCashBoxEntries(
+    userId,
+    existing.filter((e) => e.id !== id)
+  );
+
+  // 2. Best-effort sync delete to Express backend when available
   try {
-    const key = `${LOCAL_STORAGE_KEYS.LOCAL_CASH_BOX}_${userId}`;
-    const existing = JSON.parse(localStorage.getItem(key) || '[]') as CashBoxEntry[];
-    localStorage.setItem(key, JSON.stringify(existing.filter((e) => e.id !== id)));
-  } catch {}
+    await fetch(`/api/cashbox/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  } catch (err) {
+    console.warn('Backend deleteCashBoxEntry warning (deleted locally):', err);
+  }
 }
 
 // Backward-compatibility exports for modal & settings
